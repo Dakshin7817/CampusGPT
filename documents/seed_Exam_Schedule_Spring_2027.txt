@@ -1,0 +1,15 @@
+Spring 2027 Midterm Examination Timetable
+
+Examination Window: January 12, 2027 to January 20, 2027.
+
+| Course Code | Subject | Date | Time | Hall | Seat |
+| --- | --- | --- | --- | --- | --- |
+| CS-301 | Data Structures & Algorithms | Jan 14, 2027 | 09:30 AM - 11:30 AM | Exam Hall B | Seat 42 |
+| CS-305 | Operating Systems | Jan 16, 2027 | 02:00 PM - 04:00 PM | Exam Hall A | Seat 18 |
+| MA-204 | Probability & Statistics | Jan 18, 2027 | 09:30 AM - 11:30 AM | Exam Hall C | Seat 12 |
+| CS-309 | Software Engineering | Jan 20, 2027 | 02:00 PM - 04:00 PM | Exam Hall B | Seat 27 |
+
+Examination Hall Rules:
+- Students must carry their physical University ID card and hall ticket.
+- Electronic devices, smartwatches, and programmable calculators are not permitted unless explicitly approved.
+- Arrive at the examination hall at least 20 minutes before the start time.

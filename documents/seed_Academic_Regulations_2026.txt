@@ -1,0 +1,12 @@
+Academic Regulations and University Attendance Policy (Version 4.0)
+
+Attendance Policy:
+- Students must maintain a minimum of 75% attendance in each enrolled course (combined lectures and laboratories) to remain eligible for final examinations.
+- Medical exemptions may be granted for documented illness. Students must submit signed hospital documentation to the Registrar Office within 7 days of returning to campus.
+- Attendance below 65% requires repeating the course in the next academic offering.
+
+Class Timetables & Deadlines:
+- CS-301 Data Structures: Monday 10:30 AM - 11:45 AM in Eng. Hall 204 (Prof. Elena Vance).
+- CS-305 Operating Systems: Tuesday 09:00 AM - 10:15 AM in Lecture Theater 3; Lab on Friday 01:30 PM - 03:00 PM in Systems Lab B2 (Dr. Raj Patel).
+- MA-204 Probability & Statistics: Wednesday 02:00 PM - 03:15 PM in Math Wing 102 (Prof. Sarah Chen).
+- Spring Course Add/Drop Deadline: January 28, 2027.

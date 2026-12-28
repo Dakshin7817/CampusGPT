@@ -1,0 +1,27 @@
+Grading Scale, Scholarships, Placement Cell & Campus IT Helpdesk
+
+Grading Scale & CGPA Calculation:
+| Grade | Marks Range | Grade Points |
+| --- | --- | --- |
+| O (Outstanding) | 90 – 100 | 10 |
+| A+ (Excellent) | 80 – 89 | 9 |
+| A (Very Good) | 70 – 79 | 8 |
+| B+ (Good) | 60 – 69 | 7 |
+| B (Above Average) | 50 – 59 | 6 |
+| F (Fail) | Below 50 | 0 |
+- CGPA = Sum(Course Credits * Grade Points) / Sum(Total Credits). Passing requires at least grade B (50%).
+
+Scholarships & Financial Aid:
+- Merit Scholarship: 25%–50% tuition waiver for students maintaining CGPA >= 8.5 with zero backlogs and >= 85% attendance.
+- Need-Based Financial Aid: Apply via Student Support Office (Admin Annex Room 105) with income certificate before semester registration.
+
+Placement Cell & Internships:
+- Located at Innovation Center Floor 2 (placements@campusgpt.edu).
+- Spring Career & Internship Fair: February 18, 2027 (10:00 AM – 4:00 PM at Sports Pavilion).
+- Eligibility: Minimum 6.5 CGPA, no active academic probation, and completed resume review workshop.
+
+Campus IT Helpdesk & Wi-Fi:
+- Student Wi-Fi Network: CampusNet-5G (log in with university email and portal password).
+- Guest Wi-Fi passes for visiting parents/speakers are issued at Main Reception or IT Annex Desk (Room 110).
+- IT Support Email: helpdesk@campusgpt.edu (Mon–Sat, 8:30 AM – 6:30 PM).
+- Sports Complex (West Campus): Open 6:00 AM – 10:00 PM; Wellness Counseling at Admin Annex Room 105 (9:00 AM – 4:30 PM Mon–Fri).

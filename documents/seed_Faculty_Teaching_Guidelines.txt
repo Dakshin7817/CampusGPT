@@ -1,0 +1,14 @@
+Faculty Handbook & Teaching Guidelines — Faculty & Admin Access Only
+
+Course Material & Document Uploads:
+- Faculty members may upload lecture notes, lab manuals, and syllabi (PDF, DOCX, TXT) with Student+ or Faculty+ access level.
+- Uploaded documents are automatically indexed in CampusGPT and trigger in-app notifications to eligible students and faculty.
+
+Office Hours & Advising:
+- Full-time faculty must maintain at least 4 scheduled office hours per week and post room numbers on the department board.
+- Computer Science Faculty Directory: Prof. Elena Vance (CS-301, Block C-204), Dr. Raj Patel (CS-305, Block C-208), Dr. Kavya Nair (CS-309, Block C-212), Prof. Sarah Chen (MA-204, North Wing 105).
+
+Assessment & Grading Deadlines:
+- Midterm exam papers must be submitted to the Examination Cell 10 days before the exam window.
+- Final grades must be entered on the faculty portal within 7 working days after the last examination.
+- Faculty Leave Requests: Submit via Department Chair at least 3 days in advance (emergency medical leave excepted).

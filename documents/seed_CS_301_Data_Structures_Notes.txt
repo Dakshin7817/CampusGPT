@@ -1,0 +1,17 @@
+CS-301 Data Structures & Algorithms — Key Concepts & Complexity Guide (Prof. Elena Vance)
+
+Time Complexity Reference Table:
+| Data Structure / Algorithm | Search | Insert | Delete | Notes |
+| --- | --- | --- | --- | --- |
+| Array | O(n) / O(log n) sorted | O(n) | O(n) | O(1) random access by index |
+| Linked List | O(n) | O(1) at head | O(1) with node ref | Dynamic memory, no random access |
+| Stack / Queue | O(n) | O(1) | O(1) | LIFO (Stack) / FIFO (Queue) |
+| Binary Search Tree (Balanced) | O(log n) | O(log n) | O(log n) | AVL / Red-Black keep height log n |
+| Hash Table | O(1) avg | O(1) avg | O(1) avg | O(n) worst case on collisions |
+| Quick Sort / Merge Sort | — | — | — | O(n log n) avg; Merge Sort is stable |
+
+Core Topics Covered:
+- Trees & Heaps: In-order, pre-order, post-order traversals; Min-Heap and Max-Heap for priority queues (O(log n) push/pop).
+- Graphs: Breadth-First Search (BFS) uses a queue for shortest unweighted paths; Depth-First Search (DFS) uses a stack/recursion; Dijkstra finds shortest weighted paths with non-negative edges.
+- Dynamic Programming (DP): Solves problems with optimal substructure and overlapping subproblems using memoization (top-down) or tabulation (bottom-up), e.g., Knapsack, LCS, Fibonacci.
+- NP-Completeness: Reductions, P vs NP, polynomial-time verification.

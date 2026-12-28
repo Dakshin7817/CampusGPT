@@ -1,0 +1,20 @@
+CS-305 Operating Systems — Core Concepts Study Guide (Dr. Raj Patel)
+
+Processes vs Threads:
+- A process has its own isolated virtual address space, file descriptors, and PCB; context switches are heavier.
+- Threads share the parent process memory and code while keeping individual stacks and registers, enabling lightweight concurrency.
+
+CPU Scheduling Algorithms:
+- FCFS (First-Come, First-Served): Simple non-preemptive queue; can suffer convoy effect.
+- SJF (Shortest Job First): Optimal average waiting time; risks starving long jobs.
+- Round Robin (RR): Preemptive with fixed time quantum; fair for interactive time-sharing systems.
+- Priority Scheduling: Runs highest-priority task first; aging prevents starvation.
+
+Deadlocks (Four Coffman Conditions):
+- Mutual Exclusion, Hold and Wait, No Preemption, and Circular Wait must all hold simultaneously for deadlock.
+- Handling: Prevention (break a condition), Avoidance (Banker's Algorithm), Detection & Recovery, or Ostrich approach.
+
+Memory Management & Virtual Memory:
+- Paging divides logical memory into fixed-size pages and physical memory into frames, mapped by page tables and accelerated by the TLB.
+- Page Replacement: FIFO, LRU (Least Recently Used), and Optimal (Belady's). Thrashing occurs when excessive page faults dominate CPU time.
+- Synchronization: Mutex locks, semaphores (binary/counting), monitors, and Producer-Consumer / Dining Philosophers problems.

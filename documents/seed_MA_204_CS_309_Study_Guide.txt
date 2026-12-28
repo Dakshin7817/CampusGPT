@@ -1,0 +1,11 @@
+MA-204 Probability & Statistics — Core Formulas (Prof. Sarah Chen)
+- Conditional Probability: P(A|B) = P(A and B) / P(B), where P(B) > 0.
+- Bayes' Theorem: P(A|B) = [P(B|A) * P(A)] / P(B) — used for updating probabilities given new evidence (and in Naive Bayes classifiers).
+- Common Distributions: Binomial (discrete fixed n trials), Poisson (event counts in fixed interval), Normal/Gaussian (continuous bell curve defined by mean and variance).
+- Hypothesis Testing: Null hypothesis (H0), p-value vs significance level (alpha, typically 0.05), Type I (false positive) and Type II (false negative) errors.
+
+CS-309 Software Engineering — Core Principles (Dr. Kavya Nair)
+- SDLC Models: Waterfall (sequential phases), Agile/Scrum (iterative sprints, daily standups, retrospectives, backlog grooming), Kanban (continuous flow).
+- Software Testing Pyramid: Unit tests (fast, many) -> Integration tests (API/DB contracts) -> End-to-End tests (critical user journeys).
+- SOLID Principles: Single Responsibility, Open/Closed, Liskov Substitution, Interface Segregation, Dependency Inversion.
+- Git Workflow: Feature branches, Pull Requests with code review, CI automated test checks, semantic versioning.
