@@ -3,7 +3,7 @@ import { Camera, KeyRound, Moon, SlidersHorizontal, Sun, User as UserIcon, X } f
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
-import { api, getApiErrorMessage } from '../lib/api';
+import { api, getApiErrorMessage, resolveMediaUrl } from '../lib/api';
 
 interface SettingsModalProps {
   open: boolean;
@@ -131,7 +131,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose, sco
   };
 
   const avatarSrc =
-    user?.avatar_url || (scope === 'admin' ? '/images/avatar_admin.png' : '/images/avatar_student.png');
+    resolveMediaUrl(user?.avatar_url) || (scope === 'admin' ? '/images/avatar_admin.png' : '/images/avatar_student.png');
 
   return (
     <div

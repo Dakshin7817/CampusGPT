@@ -4,7 +4,21 @@ const TOKEN_KEY = 'campusgpt_token';
 const USER_KEY = 'campusgpt_user';
 
 export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || '/api';
+  (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
+
+/**
+ * Resolve backend media URLs (`/api/chat/attachments/...`, `/api/auth/avatars/...`)
+ * correctly both locally (Vite proxy) and when frontend/backend live on separate domains.
+ */
+export function resolveMediaUrl(path?: string | null): string | undefined {
+  if (!path) return undefined;
+  if (/^https?:\/\//i.test(path)) return path;
+  if (API_BASE_URL.startsWith('http://') || API_BASE_URL.startsWith('https://')) {
+    const origin = API_BASE_URL.replace(/\/api\/?$/, '');
+    return `${origin}${path.startsWith('/') ? '' : '/'}${path}`;
+  }
+  return path;
+}
 
 export const api = axios.create({
   baseURL: API_BASE_URL,

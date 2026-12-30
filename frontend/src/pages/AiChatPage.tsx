@@ -27,7 +27,7 @@ import { Badge } from '../components/Badge';
 import { MarkdownMessage } from '../components/MarkdownMessage';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { api, getApiErrorMessage, getStoredToken } from '../lib/api';
+import { api, API_BASE_URL, getApiErrorMessage, getStoredToken, resolveMediaUrl } from '../lib/api';
 import type { ChatMessage, Conversation } from '../types';
 
 const STUDENT_PROMPTS = [
@@ -213,7 +213,7 @@ export const AiChatPage: React.FC = () => {
 
         // Try real SSE streaming endpoint first
         const token = getStoredToken();
-        const resp = await fetch(`/api/chat/conversations/${targetId}/messages/stream`, {
+        const resp = await fetch(`${API_BASE_URL}/chat/conversations/${targetId}/messages/stream`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -635,7 +635,7 @@ export const AiChatPage: React.FC = () => {
                     <div className="bg-light-primary text-light-on-primary px-5 py-3.5 rounded-lg max-w-xl shadow-sm flex flex-col gap-2">
                       {msg.attachment_url && (
                         <img
-                          src={msg.attachment_url}
+                          src={resolveMediaUrl(msg.attachment_url)}
                           alt={msg.attachment_name || 'Uploaded image'}
                           className="max-h-56 rounded-md object-contain bg-black/15 border border-white/25"
                         />

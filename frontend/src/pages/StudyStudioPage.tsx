@@ -21,7 +21,7 @@ import { MarkdownMessage } from '../components/MarkdownMessage';
 import { MindMapView, type MindMapData } from '../components/MindMapView';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { api, getApiErrorMessage } from '../lib/api';
+import { api, getApiErrorMessage, resolveMediaUrl } from '../lib/api';
 import type { DocumentItem, FlashcardItem, QuizQuestion, StudyNote } from '../types';
 
 type SourceTab = 'document' | 'topic' | 'image';
@@ -494,7 +494,7 @@ export const StudyStudioPage: React.FC = () => {
 
               {activeNote.image_url && (
                 <img
-                  src={activeNote.image_url}
+                  src={resolveMediaUrl(activeNote.image_url)}
                   alt={activeNote.title}
                   className="max-h-72 rounded-lg border border-light-outline-variant object-contain bg-black/5"
                 />

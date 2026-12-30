@@ -33,6 +33,7 @@ import { NotificationBell } from './NotificationBell';
 import { SettingsModal } from './SettingsModal';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { resolveMediaUrl } from '../lib/api';
 
 interface PortalLayoutProps {
   variant: 'student' | 'admin';
@@ -239,7 +240,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
           )}
           <div className="flex items-center gap-3 px-1">
             <img
-              src={user?.avatar_url || (isAdmin ? '/images/avatar_admin.png' : '/images/avatar_student.png')}
+              src={resolveMediaUrl(user?.avatar_url) || (isAdmin ? '/images/avatar_admin.png' : '/images/avatar_student.png')}
               alt={user?.full_name || 'User'}
               className="w-9 h-9 rounded-full object-cover shrink-0"
             />
