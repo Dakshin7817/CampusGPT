@@ -149,3 +149,209 @@ a.rounded-md.shadow-sm:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* =====================================================================
+   Clean Midnight Glass Dark Mode (toggle via html[data-theme="dark"])
+   ===================================================================== */
+html[data-theme="dark"] body {
+  color: #E2E8F0;
+  background-color: #0B1120;
+  background-image:
+    radial-gradient(at 10% 10%, rgba(14, 165, 233, 0.22) 0px, transparent 48%),
+    radial-gradient(at 90% 8%, rgba(99, 102, 241, 0.24) 0px, transparent 46%),
+    radial-gradient(at 85% 90%, rgba(168, 85, 247, 0.16) 0px, transparent 48%),
+    linear-gradient(135deg, #0B1120 0%, #111827 52%, #1E1B4B 100%);
+}
+
+html[data-theme="dark"] .bg-light-surface-container-lowest,
+html[data-theme="dark"] .bg-light-surface-container-lowest\/95 {
+  background-color: rgba(15, 23, 42, 0.72) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  color: #E2E8F0;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] header.bg-light-surface-container-lowest,
+html[data-theme="dark"] header.bg-light-surface-container-lowest\/95,
+html[data-theme="dark"] aside.bg-light-surface-container-lowest,
+html[data-theme="dark"] div[role="dialog"].absolute {
+  background-color: rgba(15, 23, 42, 0.88) !important;
+  border-color: rgba(148, 163, 184, 0.2) !important;
+}
+
+html[data-theme="dark"] .bg-light-surface-container-low {
+  background-color: rgba(30, 41, 59, 0.72) !important;
+}
+
+html[data-theme="dark"] .text-light-on-surface {
+  color: #F1F5F9 !important;
+}
+
+html[data-theme="dark"] .text-light-on-surface-variant {
+  color: #CBD5E1 !important;
+}
+
+html[data-theme="dark"] .text-light-outline {
+  color: #94A3B8 !important;
+}
+
+html[data-theme="dark"] .text-light-primary {
+  color: #93C5FD !important;
+}
+
+html[data-theme="dark"] .text-emerald-700,
+html[data-theme="dark"] .text-emerald-600 {
+  color: #6EE7B7 !important;
+}
+
+html[data-theme="dark"] .text-rose-600,
+html[data-theme="dark"] .text-rose-700 {
+  color: #FDA4AF !important;
+}
+
+html[data-theme="dark"] .text-light-secondary {
+  color: #7DD3FC !important;
+}
+
+html[data-theme="dark"] button.bg-light-primary,
+html[data-theme="dark"] a.bg-light-primary,
+html[data-theme="dark"] div.bg-light-primary,
+html[data-theme="dark"] section.bg-light-primary {
+  color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .border-light-outline-variant {
+  border-color: rgba(148, 163, 184, 0.2) !important;
+}
+
+html[data-theme="dark"] input[type="text"],
+html[data-theme="dark"] input[type="email"],
+html[data-theme="dark"] input[type="password"],
+html[data-theme="dark"] input[type="search"],
+html[data-theme="dark"] input[type="date"],
+html[data-theme="dark"] input[type="number"],
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] select {
+  background-color: rgba(30, 41, 59, 0.82) !important;
+  border-color: rgba(148, 163, 184, 0.3) !important;
+  color: #F1F5F9 !important;
+}
+
+html[data-theme="dark"] textarea.bg-transparent {
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+
+html[data-theme="dark"] #upload.border-dashed {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(99, 102, 241, 0.18), rgba(168, 85, 247, 0.14)) !important;
+  border-color: rgba(129, 140, 248, 0.45) !important;
+}
+
+/* Smooth 3D flip utility for flashcards */
+.flashcard-perspective {
+  perspective: 1000px;
+}
+.flashcard-inner {
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+.flashcard-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+.flashcard-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flashcard-back {
+  transform: rotateY(180deg);
+}
+
+/* =====================================================================
+   Subtle Apple VisionOS-Style 3D Glass Depth & Micro-Interactions
+   ===================================================================== */
+.glass-3d-card {
+  will-change: transform;
+  box-shadow:
+    0 12px 28px rgba(79, 70, 229, 0.09),
+    0 2px 6px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 220ms ease;
+}
+
+.glass-3d-card:hover {
+  box-shadow:
+    0 22px 42px rgba(79, 70, 229, 0.16),
+    0 6px 16px rgba(14, 165, 233, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  border-color: rgba(99, 102, 241, 0.55) !important;
+}
+
+html[data-theme="dark"] .glass-3d-card {
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="dark"] .glass-3d-card:hover {
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.58),
+    0 0 28px rgba(56, 189, 248, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border-color: rgba(125, 211, 252, 0.48) !important;
+}
+
+/* Tactile 3D depth for primary gradient hero banners */
+section.bg-light-primary {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 20px 44px rgba(79, 70, 229, 0.28),
+    0 6px 14px rgba(14, 165, 233, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
+}
+
+/* Tactile 3D micro-press feedback on buttons */
+button.bg-light-primary,
+a.bg-light-primary {
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+              filter 160ms ease,
+              box-shadow 160ms ease;
+}
+button.bg-light-primary:hover:not(:disabled),
+a.bg-light-primary:hover {
+  transform: translateY(-1.5px);
+  box-shadow:
+    0 10px 24px rgba(79, 70, 229, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+}
+button.bg-light-primary:active:not(:disabled),
+a.bg-light-primary:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+/* Elevate dashboard quick-action & article cards softly in 3D */
+article.rounded-md,
+article.rounded-xl,
+a.rounded-md.shadow-sm {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 200ms ease;
+}
+article.rounded-md:hover,
+article.rounded-xl:hover,
+a.rounded-md.shadow-sm:hover {
+  transform: translateY(-2.5px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-3d-card,
+  .glass-3d-card:hover,
+  article.rounded-md:hover,
+  article.rounded-xl:hover,
+  button.bg-light-primary:hover,
+  a.bg-light-primary:hover {
+    transform: none !important;
+  }
+}

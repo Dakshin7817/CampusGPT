@@ -4,24 +4,35 @@ import {
   ArrowLeftRight,
   BarChart3,
   Bot,
+  Briefcase,
   Building2,
+  Calculator,
+  CalendarCheck,
+  CalendarClock,
   CalendarDays,
   CalendarRange,
   Database,
+  FileSpreadsheet,
   FolderOpen,
   GraduationCap,
   LayoutDashboard,
   Megaphone,
   Menu,
   MessageSquareText,
+  Moon,
+  Search,
   Settings,
+  Sparkles,
+  Sun,
   Upload,
   Users,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { CommandPalette } from './CommandPalette';
 import { NotificationBell } from './NotificationBell';
 import { SettingsModal } from './SettingsModal';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 
 interface PortalLayoutProps {
   variant: 'student' | 'admin';
@@ -40,6 +51,12 @@ interface NavItem {
 const STUDENT_NAV: NavItem[] = [
   { label: 'Dashboard', to: '/student', icon: LayoutDashboard, matchExact: true },
   { label: 'AI Assistant', to: '/chat', icon: Bot },
+  { label: 'Study Studio', to: '/study-studio', icon: Sparkles },
+  { label: 'Exam & Viva Lab', to: '/exam-lab', icon: FileSpreadsheet },
+  { label: 'Study Planner', to: '/planner', icon: CalendarClock },
+  { label: 'Career Coach', to: '/career', icon: Briefcase },
+  { label: 'Attendance', to: '/attendance', icon: CalendarCheck },
+  { label: 'GPA & Tasks', to: '/tools', icon: Calculator },
   { label: 'My Academics', to: '/academics', icon: GraduationCap, matchExact: true },
   { label: 'Timetable', to: '/academics#timetable', icon: CalendarDays },
   { label: 'Announcements', to: '/announcements', icon: Megaphone, matchExact: true },
@@ -50,6 +67,10 @@ const STUDENT_NAV: NavItem[] = [
 
 const ADMIN_NAV: NavItem[] = [
   { label: 'Overview', to: '/admin', icon: LayoutDashboard, matchExact: true },
+  { label: 'Manage Timetable', to: '/admin/academics?tab=timetable', icon: CalendarDays },
+  { label: 'Manage Academics', to: '/admin/academics', icon: GraduationCap, matchExact: true },
+  { label: 'Attendance Register', to: '/attendance', icon: CalendarCheck },
+  { label: 'Study Studio', to: '/study-studio', icon: Sparkles },
   { label: 'Knowledge Base', to: '/admin/knowledge-base', icon: Database, matchExact: true },
   { label: 'Upload Documents', to: '/admin/knowledge-base#upload', icon: Upload },
   { label: 'Manage Announcements', to: '/announcements', icon: Megaphone },
@@ -66,9 +87,22 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
 }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     if (location.hash) {
@@ -205,7 +239,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
           )}
           <div className="flex items-center gap-3 px-1">
             <img
-              src={isAdmin ? '/images/avatar_admin.png' : '/images/avatar_student.png'}
+              src={user?.avatar_url || (isAdmin ? '/images/avatar_admin.png' : '/images/avatar_student.png')}
               alt={user?.full_name || 'User'}
               className="w-9 h-9 rounded-full object-cover shrink-0"
             />
@@ -258,8 +292,27 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
               {title}
             </h1>
           </div>
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {headerRight}
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Quick search (Ctrl+K)"
+              title="Quick search (Ctrl+K)"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant hover:border-light-secondary hover:text-light-on-surface font-label text-label-sm"
+            >
+              <Search className="w-4 h-4" />
+              <span className="hidden md:inline">Ctrl+K</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle dark/light theme"
+              title={theme === 'dark' ? 'Switch to Pastel Light Glass' : 'Switch to Midnight Glass'}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-secondary"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+            </button>
             {user && <NotificationBell />}
           </div>
         </header>
@@ -267,6 +320,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
         {children}
       </div>
 
+      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} scope={variant} />
     </div>
   );

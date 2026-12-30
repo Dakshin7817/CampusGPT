@@ -1,9 +1,11 @@
 """AI Chat & RAG conversations router with persistence, citations, regeneration, and feedback."""
 import json
+import time
 from datetime import datetime, timezone
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.security import get_current_user
@@ -24,6 +26,11 @@ from app.schemas import (
     FeedbackRequest,
 )
 from app.services.rag_service import answer_question
+from app.services.vision_service import (
+    analyze_image_to_notes,
+    get_media_dir,
+    validate_and_save_image,
+)
 
 router = APIRouter(prefix="/api/chat", tags=["AI Chat & RAG"])
 
@@ -49,6 +56,8 @@ def _msg_out(m: ChatMessage) -> ChatMessageOut:
         retrieval_ms=m.retrieval_ms,
         provider_used=m.provider_used,
         feedback=m.feedback,
+        attachment_url=m.attachment_url,
+        attachment_name=m.attachment_name,
         created_at=m.created_at,
     )
 
@@ -208,6 +217,191 @@ def send_message(
         user_message=_msg_out(user_msg),
         assistant_message=_msg_out(assistant_msg),
     )
+
+
+@router.post("/conversations/{conv_id}/messages/stream")
+def send_message_stream(
+    conv_id: int,
+    payload: ChatMessageCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Stream AI chat responses progressively over Server-Sent Events (SSE)."""
+    conv = _get_owned_conversation(db, conv_id, user)
+    question = payload.content.strip()
+    if not question:
+        raise HTTPException(status_code=400, detail="Message content cannot be empty.")
+
+    history = [(m.role, m.content) for m in conv.messages[-6:]]
+    user_msg = ChatMessage(
+        conversation_id=conv.id,
+        role="user",
+        content=question,
+        citations_json="[]",
+        follow_ups_json="[]",
+        answered=True,
+    )
+    db.add(user_msg)
+    db.flush()
+
+    role_name = user.role.name if user.role else "student"
+    rag_res = answer_question(
+        question=question,
+        user_role=role_name,
+        history=history,
+        db=db,
+        user_name=user.full_name,
+    )
+
+    assistant_msg = ChatMessage(
+        conversation_id=conv.id,
+        role="assistant",
+        content=rag_res["content"],
+        citations_json=json.dumps(rag_res["citations"], ensure_ascii=False),
+        follow_ups_json=json.dumps(rag_res["follow_ups"], ensure_ascii=False),
+        category=rag_res["category"],
+        answered=rag_res["answered"],
+        retrieval_ms=rag_res["retrieval_ms"],
+        provider_used=rag_res["provider_used"],
+    )
+    db.add(assistant_msg)
+
+    if len(conv.messages) <= 2 and conv.title == "New conversation":
+        conv.title = question[:80]
+    conv.updated_at = datetime.now(timezone.utc)
+
+    db.add(
+        UsageLog(
+            user_id=user.id,
+            event_type="chat_query",
+            category=rag_res["category"],
+            query_text=question[:500],
+            answered=rag_res["answered"],
+            latency_ms=rag_res["retrieval_ms"],
+            doc_hits=rag_res["doc_hits"],
+        )
+    )
+    db.commit()
+    db.refresh(user_msg)
+    db.refresh(assistant_msg)
+
+    user_out = _msg_out(user_msg).model_dump(mode="json")
+    asst_out = _msg_out(assistant_msg).model_dump(mode="json")
+    full_text = rag_res["content"]
+
+    def _event_gen():
+        yield f"data: {json.dumps({'type': 'meta', 'user_message': user_out}, ensure_ascii=False)}\n\n"
+        # Emit clean small word/line chunks so UI feels smooth and alive
+        tokens = full_text.split(" ")
+        step = max(1, min(4, len(tokens) // 35 + 1))
+        for i in range(0, len(tokens), step):
+            piece = " ".join(tokens[i : i + step])
+            if i + step < len(tokens):
+                piece += " "
+            yield f"data: {json.dumps({'type': 'delta', 'text': piece}, ensure_ascii=False)}\n\n"
+            time.sleep(0.018)
+        yield f"data: {json.dumps({'type': 'done', 'assistant_message': asst_out}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        _event_gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.post("/conversations/{conv_id}/messages/image", response_model=ChatTurnResponse)
+async def send_image_message(
+    conv_id: int,
+    file: UploadFile = File(...),
+    prompt: str = Form(default=""),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Upload a photo/screenshot/notes image inside AI Chat for inch-by-inch analysis."""
+    conv = _get_owned_conversation(db, conv_id, user)
+    data = await file.read()
+    try:
+        stored_name, dest_path, mime_type = validate_and_save_image(file.filename or "photo.png", data)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    t0 = time.perf_counter()
+    role_name = user.role.name if user.role else "student"
+    audience = "faculty" if role_name == "faculty" else "student"
+    res = analyze_image_to_notes(
+        filename=file.filename or stored_name,
+        data=data,
+        mime_type=mime_type,
+        image_path=dest_path,
+        prompt=prompt,
+        user_role=role_name,
+        audience=audience,
+        db=db,
+    )
+    elapsed_ms = int((time.perf_counter() - t0) * 1000)
+
+    user_caption = prompt.strip() or f"Analyze uploaded image: {file.filename or 'photo'}"
+    attachment_url = f"/api/chat/attachments/{stored_name}"
+
+    user_msg = ChatMessage(
+        conversation_id=conv.id,
+        role="user",
+        content=user_caption,
+        citations_json="[]",
+        follow_ups_json="[]",
+        answered=True,
+        attachment_url=attachment_url,
+        attachment_name=file.filename or stored_name,
+    )
+    db.add(user_msg)
+    db.flush()
+
+    assistant_msg = ChatMessage(
+        conversation_id=conv.id,
+        role="assistant",
+        content=res["content"],
+        citations_json=json.dumps(res["citations"], ensure_ascii=False),
+        follow_ups_json=json.dumps(res["follow_ups"], ensure_ascii=False),
+        category="image_analysis",
+        answered=True,
+        retrieval_ms=elapsed_ms,
+        provider_used=res["provider_used"],
+    )
+    db.add(assistant_msg)
+
+    if len(conv.messages) <= 2 and conv.title == "New conversation":
+        conv.title = f"Image: {(file.filename or 'Photo')[:65]}"
+    conv.updated_at = datetime.now(timezone.utc)
+
+    db.add(
+        UsageLog(
+            user_id=user.id,
+            event_type="image_analysis",
+            category="image_analysis",
+            query_text=user_caption[:500],
+            answered=True,
+            latency_ms=elapsed_ms,
+            doc_hits=len(res["citations"]),
+        )
+    )
+    db.commit()
+    db.refresh(user_msg)
+    db.refresh(assistant_msg)
+    return ChatTurnResponse(
+        user_message=_msg_out(user_msg),
+        assistant_message=_msg_out(assistant_msg),
+    )
+
+
+@router.get("/attachments/{filename}")
+def serve_chat_attachment(filename: str):
+    if "/" in filename or "\\" in filename or ".." in filename:
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+    folder = get_media_dir().resolve()
+    fp = (folder / filename).resolve()
+    if not str(fp).startswith(str(folder)) or not fp.exists():
+        raise HTTPException(status_code=404, detail="Attachment not found.")
+    return FileResponse(fp)
 
 
 @router.post("/messages/{msg_id}/feedback")

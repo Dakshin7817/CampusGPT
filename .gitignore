@@ -27,6 +27,8 @@ frontend/.env
 chroma_db/
 backend/chroma_db/
 backend/uploads/
+documents/chat_media/
+documents/avatars/
 
 # OS / Editor
 .DS_Store

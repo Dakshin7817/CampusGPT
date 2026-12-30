@@ -3,23 +3,31 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   Bot,
   Copy,
+  Download,
   FileText,
+  ImagePlus,
   Loader2,
   MessageSquare,
+  Mic,
+  MicOff,
   Plus,
+  Printer,
   RefreshCw,
   Send,
   Sparkles,
+  Square,
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  Volume2,
+  X,
 } from 'lucide-react';
 import { PortalLayout } from '../components/PortalLayout';
 import { Badge } from '../components/Badge';
 import { MarkdownMessage } from '../components/MarkdownMessage';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { api, getApiErrorMessage } from '../lib/api';
+import { api, getApiErrorMessage, getStoredToken } from '../lib/api';
 import type { ChatMessage, Conversation } from '../types';
 
 const STUDENT_PROMPTS = [
@@ -48,13 +56,46 @@ export const AiChatPage: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [streamingMsgId, setStreamingMsgId] = useState<number | null>(null);
   const [loadingConv, setLoadingConv] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedCitation, setExpandedCitation] = useState<string | null>(null);
+
+  // Voice input & TTS
+  const [listening, setListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState<number | null>(null);
+  const recognitionRef = useRef<any>(null);
+
+  // Photo upload inside AI Chat
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQueryHandled = useRef(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const { showToast } = useToast();
+
+  useEffect(() => {
+    if (!selectedImage) {
+      setImagePreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedImage);
+    setImagePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedImage]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+        window.speechSynthesis?.cancel();
+      } catch {
+        // ignore cleanup errors
+      }
+    };
+  }, []);
 
   const loadConversations = useCallback(async () => {
     try {
@@ -80,40 +121,50 @@ export const AiChatPage: React.FC = () => {
     }
   }, []);
 
-  const sendMessage = useCallback(
-    async (text: string, convIdOverride?: number | null) => {
-      const trimmed = text.trim();
-      if (!trimmed || sending) return;
+  const ensureConversation = useCallback(
+    async (titleHint: string, overrideId?: number | null): Promise<number> => {
+      if (overrideId) return overrideId;
+      if (activeId) return activeId;
+      const { data: created } = await api.post<Conversation>('/chat/conversations', {
+        title: titleHint.slice(0, 60) || 'New conversation',
+      });
+      setActiveId(created.id);
+      return created.id;
+    },
+    [activeId]
+  );
+
+  const sendImageMessage = useCallback(
+    async (file: File, caption: string, convIdOverride?: number | null) => {
       setError(null);
       setSending(true);
+      setSelectedImage(null);
       setInput('');
       let tempId: number | null = null;
       try {
-        let targetId = convIdOverride ?? activeId;
-        if (!targetId) {
-          const { data: created } = await api.post<Conversation>('/chat/conversations', {
-            title: trimmed.slice(0, 60),
-          });
-          targetId = created.id;
-          setActiveId(created.id);
-        }
-        // Optimistic user bubble
+        const targetId = await ensureConversation(`Image: ${file.name}`, convIdOverride);
         tempId = Date.now();
         setMessages((prev) => [
           ...prev,
           {
             id: tempId!,
-            conversation_id: targetId!,
+            conversation_id: targetId,
             role: 'user',
-            content: trimmed,
+            content: caption.trim() || `Analyze uploaded image: ${file.name}`,
             citations: [],
             answered: true,
+            attachment_name: file.name,
             created_at: new Date().toISOString(),
           },
         ]);
+
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('prompt', caption.trim());
         const { data } = await api.post<{ user_message: ChatMessage; assistant_message: ChatMessage }>(
-          `/chat/conversations/${targetId}/messages`,
-          { content: trimmed }
+          `/chat/conversations/${targetId}/messages/image`,
+          fd,
+          { headers: { 'Content-Type': 'multipart/form-data' } }
         );
         setMessages((prev) => [
           ...prev.filter((m) => m.id !== tempId),
@@ -122,16 +173,118 @@ export const AiChatPage: React.FC = () => {
         ]);
         await loadConversations();
       } catch (err) {
-        if (tempId !== null) {
-          setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        if (tempId !== null) setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setError(getApiErrorMessage(err, 'Failed to analyze image.'));
+      } finally {
+        setSending(false);
+      }
+    },
+    [ensureConversation, loadConversations]
+  );
+
+  const sendMessage = useCallback(
+    async (text: string, convIdOverride?: number | null) => {
+      if (selectedImage) {
+        await sendImageMessage(selectedImage, text, convIdOverride);
+        return;
+      }
+      const trimmed = text.trim();
+      if (!trimmed || sending) return;
+      setError(null);
+      setSending(true);
+      setInput('');
+      const tempUserId = Date.now();
+      const tempAsstId = Date.now() + 1;
+
+      try {
+        const targetId = await ensureConversation(trimmed, convIdOverride);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: tempUserId,
+            conversation_id: targetId,
+            role: 'user',
+            content: trimmed,
+            citations: [],
+            answered: true,
+            created_at: new Date().toISOString(),
+          },
+        ]);
+
+        // Try real SSE streaming endpoint first
+        const token = getStoredToken();
+        const resp = await fetch(`/api/chat/conversations/${targetId}/messages/stream`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ content: trimmed }),
+        });
+
+        if (!resp.ok || !resp.body) {
+          throw new Error(`Stream unavailable (${resp.status})`);
         }
+
+        setStreamingMsgId(tempAsstId);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: tempAsstId,
+            conversation_id: targetId,
+            role: 'assistant',
+            content: '',
+            citations: [],
+            answered: true,
+            created_at: new Date().toISOString(),
+          },
+        ]);
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let streamedText = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split('\n\n');
+          buffer = parts.pop() || '';
+          for (const block of parts) {
+            const line = block.trim();
+            if (!line.startsWith('data:')) continue;
+            const payloadStr = line.slice(5).trim();
+            if (!payloadStr) continue;
+            const evt = JSON.parse(payloadStr);
+            if (evt.type === 'meta' && evt.user_message) {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === tempUserId ? evt.user_message : m))
+              );
+            } else if (evt.type === 'delta' && typeof evt.text === 'string') {
+              streamedText += evt.text;
+              setMessages((prev) =>
+                prev.map((m) => (m.id === tempAsstId ? { ...m, content: streamedText } : m))
+              );
+            } else if (evt.type === 'done' && evt.assistant_message) {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === tempAsstId ? evt.assistant_message : m))
+              );
+            }
+          }
+        }
+        setStreamingMsgId(null);
+        await loadConversations();
+      } catch (err) {
+        setStreamingMsgId(null);
+        setMessages((prev) => prev.filter((m) => m.id !== tempUserId && m.id !== tempAsstId));
         setInput(trimmed);
         setError(getApiErrorMessage(err, 'Failed to get AI response.'));
       } finally {
         setSending(false);
       }
     },
-    [activeId, loadConversations, sending]
+    [ensureConversation, loadConversations, selectedImage, sendImageMessage, sending]
   );
 
   const qFromUrl = searchParams.get('q');
@@ -168,6 +321,7 @@ export const AiChatPage: React.FC = () => {
     setMessages([]);
     setError(null);
     setExpandedCitation(null);
+    setSelectedImage(null);
   };
 
   const handleDeleteConversation = async (id: number, e: React.MouseEvent) => {
@@ -195,12 +349,108 @@ export const AiChatPage: React.FC = () => {
     }
   };
 
+  const handleSpeak = (msg: ChatMessage) => {
+    const synth = window.speechSynthesis;
+    if (!synth) {
+      showToast('Text-to-speech is not supported in this browser.');
+      return;
+    }
+    if (speakingId === msg.id) {
+      synth.cancel();
+      setSpeakingId(null);
+      return;
+    }
+    synth.cancel();
+    const clean = msg.content.replace(/[#*`|>_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const utter = new SpeechSynthesisUtterance(clean);
+    utter.rate = 1.0;
+    utter.onend = () => setSpeakingId(null);
+    utter.onerror = () => setSpeakingId(null);
+    setSpeakingId(msg.id);
+    synth.speak(utter);
+  };
+
+  const handleToggleMic = () => {
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      showToast('Voice input is not supported in this browser (try Chrome/Edge).');
+      return;
+    }
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onstart = () => setListening(true);
+    rec.onend = () => setListening(false);
+    rec.onerror = () => {
+      setListening(false);
+      showToast('Microphone input stopped or permission denied.');
+    };
+    rec.onresult = (event: any) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || '';
+      if (transcript) setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+    };
+    recognitionRef.current = rec;
+    rec.start();
+  };
+
+  const handleExportMarkdown = () => {
+    if (messages.length === 0) {
+      showToast('No messages to export yet.');
+      return;
+    }
+    const activeTitle = conversations.find((c) => c.id === activeId)?.title || 'CampusGPT Chat';
+    const md = [
+      `# ${activeTitle}`,
+      `*Exported from CampusGPT on ${new Date().toLocaleString()}*`,
+      '',
+      ...messages.map((m) => `### ${m.role === 'user' ? 'You' : 'CampusGPT'}\n\n${m.content}\n`),
+    ].join('\n---\n\n');
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activeTitle.replace(/[^a-z0-9]+/gi, '_').slice(0, 40) || 'campusgpt_chat'}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Chat exported as Markdown.');
+  };
+
+  const handleExportPrintPdf = () => {
+    if (messages.length === 0) {
+      showToast('No messages to export yet.');
+      return;
+    }
+    const activeTitle = conversations.find((c) => c.id === activeId)?.title || 'CampusGPT Chat';
+    const esc = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const win = window.open('', '_blank');
+    if (!win) {
+      showToast('Allow pop-ups to export printable PDF.');
+      return;
+    }
+    win.document.write(`<!doctype html><html><head><title>${esc(activeTitle)}</title><style>
+      body{font-family:Inter,Segoe UI,Arial,sans-serif;max-width:780px;margin:24px auto;padding:0 16px;color:#0f172a;line-height:1.55}
+      h1{color:#1e3a8a;border-bottom:2px solid #2563eb;padding-bottom:8px}
+      .msg{margin:14px 0;padding:12px 16px;border-radius:10px;border:1px solid #cbd5e1;white-space:pre-wrap}
+      .user{background:#eff6ff;border-color:#93c5fd}
+      .assistant{background:#f8fafc}
+      .role{font-size:11px;font-weight:700;text-transform:uppercase;color:#4f46e5;margin-bottom:6px}
+    </style></head><body><h1>${esc(activeTitle)}</h1><p><small>Exported from CampusGPT · ${esc(new Date().toLocaleString())}</small></p>
+    ${messages.map((m) => `<div class="msg ${m.role}"><div class="role">${m.role === 'user' ? 'You' : 'CampusGPT'}</div>${esc(m.content)}</div>`).join('')}
+    <script>window.onload=()=>window.print();</script></body></html>`);
+    win.document.close();
+  };
+
   const handleFeedback = async (msgId: number, rating: 'up' | 'down') => {
     try {
       await api.post(`/chat/messages/${msgId}/feedback`, { rating });
-      setMessages((prev) =>
-        prev.map((m) => (m.id === msgId ? { ...m, feedback: rating } : m))
-      );
+      setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, feedback: rating } : m)));
       showToast(rating === 'up' ? 'Marked helpful — thank you!' : 'Feedback recorded for admin review.');
     } catch (err) {
       showToast(getApiErrorMessage(err, 'Could not submit feedback.'));
@@ -226,17 +476,39 @@ export const AiChatPage: React.FC = () => {
       variant="student"
       title="AI Chat Assistant"
       headerRight={
-        <div className="flex items-center gap-2">
-          <Badge variant="tertiary" className="hidden sm:inline-flex">
-            RAG · Cited Answers
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <Badge variant="tertiary" className="hidden md:inline-flex">
+            Voice · Photo OCR · SSE
           </Badge>
+          {messages.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={handleExportMarkdown}
+                title="Export chat as Markdown"
+                className="inline-flex items-center gap-1 px-2.5 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:border-light-secondary font-label text-label-sm"
+              >
+                <Download className="w-4 h-4" />
+                <span className="hidden sm:inline">MD</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportPrintPdf}
+                title="Print / Save chat as PDF"
+                className="inline-flex items-center gap-1 px-2.5 py-2 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:border-light-secondary font-label text-label-sm"
+              >
+                <Printer className="w-4 h-4" />
+                <span className="hidden sm:inline">PDF</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={handleNewChat}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-light-primary text-light-on-primary shadow-sm hover:bg-light-secondary font-label text-label-md transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-light-primary text-light-on-primary shadow-sm font-label text-label-md transition-colors"
           >
             <Plus className="w-4 h-4" />
-            <span>New chat</span>
+            <span className="hidden sm:inline">New chat</span>
           </button>
         </div>
       }
@@ -286,7 +558,6 @@ export const AiChatPage: React.FC = () => {
 
         {/* Main Chat Area */}
         <main className="xl:col-span-9 flex flex-col justify-between bg-light-surface">
-          {/* Mobile/Tablet thread strip */}
           {conversations.length > 0 && (
             <div className="xl:hidden border-b border-light-outline-variant bg-light-surface-container-lowest px-4 py-2.5 flex items-center gap-2 overflow-x-auto">
               <span className="font-label text-label-sm text-light-outline shrink-0">Threads:</span>
@@ -318,7 +589,7 @@ export const AiChatPage: React.FC = () => {
                   Welcome to CampusGPT Assistant
                 </h2>
                 <p className="font-body text-body-md text-light-on-surface-variant mt-1">
-                  Ask about schedules, exams, rules, hostels, admissions, or uploaded PDFs. Every answer is retrieved from the university knowledge base with traceable source citations.
+                  Ask by typing or <strong>voice mic</strong>, or <strong>upload any notes/slide/diagram photo</strong> for inch-by-inch analysis and clear structured notes. Every campus answer cites official university documents.
                 </p>
               </div>
             </div>
@@ -354,14 +625,24 @@ export const AiChatPage: React.FC = () => {
                 <MessageSquare className="w-8 h-8 text-light-tertiary" />
                 <p className="font-title text-title-md text-light-on-surface">Start a new conversation</p>
                 <p className="font-body text-body-sm text-light-on-surface-variant">
-                  Pick a suggested prompt above or type your question below.
+                  Pick a prompt, speak with the mic, or attach a photo below.
                 </p>
               </div>
             ) : (
               messages.map((msg) =>
                 msg.role === 'user' ? (
                   <div key={msg.id} className="flex justify-end">
-                    <div className="bg-light-primary text-light-on-primary px-5 py-3.5 rounded-lg max-w-xl shadow-sm">
+                    <div className="bg-light-primary text-light-on-primary px-5 py-3.5 rounded-lg max-w-xl shadow-sm flex flex-col gap-2">
+                      {msg.attachment_url && (
+                        <img
+                          src={msg.attachment_url}
+                          alt={msg.attachment_name || 'Uploaded image'}
+                          className="max-h-56 rounded-md object-contain bg-black/15 border border-white/25"
+                        />
+                      )}
+                      {!msg.attachment_url && msg.attachment_name && (
+                        <span className="text-label-sm opacity-90">📎 {msg.attachment_name}</span>
+                      )}
                       <p className="font-body text-body-md whitespace-pre-wrap">{msg.content}</p>
                     </div>
                   </div>
@@ -377,9 +658,15 @@ export const AiChatPage: React.FC = () => {
                         </Badge>
                       )}
 
-                      <MarkdownMessage content={msg.content} />
+                      {msg.content ? (
+                        <MarkdownMessage content={msg.content} />
+                      ) : (
+                        <span className="inline-flex items-center gap-2 text-body-sm text-light-on-surface-variant">
+                          <Loader2 className="w-4 h-4 animate-spin text-light-secondary" />
+                          Thinking...
+                        </span>
+                      )}
 
-                      {/* Citations */}
                       {msg.citations && msg.citations.length > 0 && (
                         <div className="pt-3 border-t border-light-outline-variant flex flex-col gap-2">
                           <div className="flex flex-wrap items-center gap-2">
@@ -418,16 +705,13 @@ export const AiChatPage: React.FC = () => {
                                     Open in Document Center
                                   </Link>
                                 </div>
-                                <p className="text-light-on-surface-variant whitespace-pre-wrap">
-                                  {cit.excerpt}
-                                </p>
+                                <p className="text-light-on-surface-variant whitespace-pre-wrap">{cit.excerpt}</p>
                               </div>
                             );
                           })()}
                         </div>
                       )}
 
-                      {/* Follow-up suggestions */}
                       {msg.follow_ups && msg.follow_ups.length > 0 && (
                         <div className="flex flex-wrap gap-2">
                           {msg.follow_ups.map((fu) => (
@@ -443,62 +727,80 @@ export const AiChatPage: React.FC = () => {
                         </div>
                       )}
 
-                      {/* Action bar */}
-                      <div className="pt-2 border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-mono-sm text-light-outline">
-                          CampusGPT
-                          {typeof msg.retrieval_ms === 'number' ? ` · ${msg.retrieval_ms}ms` : ''}
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(msg.content)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-sm"
-                          >
-                            <Copy className="w-4 h-4" />
-                            <span>Copy</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRegenerate(msg.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-sm"
-                          >
-                            <RefreshCw className="w-4 h-4" />
-                            <span>Regenerate</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleFeedback(msg.id, 'up')}
-                            aria-label="Helpful"
-                            className={`p-1.5 rounded transition-colors ${
-                              msg.feedback === 'up'
-                                ? 'bg-light-success-container text-light-on-success-container'
-                                : 'text-light-on-surface-variant hover:bg-light-success-container hover:text-light-on-success-container'
-                            }`}
-                          >
-                            <ThumbsUp className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleFeedback(msg.id, 'down')}
-                            aria-label="Not helpful"
-                            className={`p-1.5 rounded transition-colors ${
-                              msg.feedback === 'down'
-                                ? 'bg-light-error-container text-light-on-error-container'
-                                : 'text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container'
-                            }`}
-                          >
-                            <ThumbsDown className="w-4 h-4" />
-                          </button>
+                      {streamingMsgId !== msg.id && (
+                        <div className="pt-2 border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-mono-sm text-light-outline">
+                            CampusGPT
+                            {typeof msg.retrieval_ms === 'number' ? ` · ${msg.retrieval_ms}ms` : ''}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSpeak(msg)}
+                              aria-label="Read aloud"
+                              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded font-label text-label-sm ${
+                                speakingId === msg.id
+                                  ? 'bg-light-secondary-container text-light-primary'
+                                  : 'text-light-on-surface-variant hover:bg-light-surface-container-low'
+                              }`}
+                            >
+                              {speakingId === msg.id ? (
+                                <Square className="w-3.5 h-3.5" />
+                              ) : (
+                                <Volume2 className="w-4 h-4" />
+                              )}
+                              <span className="hidden sm:inline">{speakingId === msg.id ? 'Stop' : 'Listen'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(msg.content)}
+                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-sm"
+                            >
+                              <Copy className="w-4 h-4" />
+                              <span className="hidden sm:inline">Copy</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRegenerate(msg.id)}
+                              className="inline-flex items-center gap-1 px-2 py-1.5 rounded text-light-on-surface-variant hover:bg-light-surface-container-low font-label text-label-sm"
+                            >
+                              <RefreshCw className="w-4 h-4" />
+                              <span className="hidden sm:inline">Retry</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleFeedback(msg.id, 'up')}
+                              aria-label="Helpful"
+                              className={`p-1.5 rounded transition-colors ${
+                                msg.feedback === 'up'
+                                  ? 'bg-light-success-container text-light-on-success-container'
+                                  : 'text-light-on-surface-variant hover:bg-light-success-container hover:text-light-on-success-container'
+                              }`}
+                            >
+                              <ThumbsUp className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleFeedback(msg.id, 'down')}
+                              aria-label="Not helpful"
+                              className={`p-1.5 rounded transition-colors ${
+                                msg.feedback === 'down'
+                                  ? 'bg-light-error-container text-light-on-error-container'
+                                  : 'text-light-on-surface-variant hover:bg-light-error-container hover:text-light-on-error-container'
+                              }`}
+                            >
+                              <ThumbsDown className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </div>
                   </div>
                 )
               )
             )}
 
-            {sending && (
+            {sending && streamingMsgId === null && (
               <div className="flex items-start gap-3.5">
                 <div className="w-9 h-9 rounded-full bg-light-tertiary text-light-on-tertiary flex items-center justify-center shrink-0">
                   <Bot className="w-5 h-5" />
@@ -506,7 +808,7 @@ export const AiChatPage: React.FC = () => {
                 <div className="flex-1 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-4 shadow-sm flex items-center gap-3">
                   <Loader2 className="w-4 h-4 animate-spin text-light-secondary" />
                   <span className="font-body text-body-sm text-light-on-surface-variant">
-                    Searching university knowledge base &amp; generating cited answer...
+                    Analyzing your request &amp; preparing clear structured notes...
                   </span>
                 </div>
               </div>
@@ -523,6 +825,26 @@ export const AiChatPage: React.FC = () => {
               }}
               className="max-w-4xl mx-auto bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-3 shadow-sm flex flex-col gap-2"
             >
+              {imagePreview && selectedImage && (
+                <div className="flex items-center gap-3 p-2 rounded-md bg-light-surface-container-low border border-light-outline-variant">
+                  <img src={imagePreview} alt="Preview" className="w-14 h-14 object-cover rounded" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-title-md text-light-on-surface truncate">{selectedImage.name}</p>
+                    <p className="text-body-sm text-light-on-surface-variant">
+                      Ready for inch-by-inch analysis &amp; clear structured notes
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedImage(null)}
+                    aria-label="Remove image"
+                    className="p-1 text-light-outline hover:text-light-error"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
               <textarea
                 rows={2}
                 value={input}
@@ -533,19 +855,58 @@ export const AiChatPage: React.FC = () => {
                     sendMessage(input);
                   }
                 }}
-                placeholder="Ask CampusGPT anything about classes, exams, policies, or campus services..."
+                placeholder={
+                  selectedImage
+                    ? 'Optional: Add a question about this photo (or just press Send for full notes)...'
+                    : 'Ask CampusGPT anything, speak with the mic, or attach a notes/slide photo...'
+                }
                 className="w-full border-0 bg-transparent resize-none text-light-on-surface placeholder:text-light-outline font-body text-body-md focus:ring-0 focus:outline-none"
               />
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-light-outline-variant">
-                <span className="font-label text-label-sm text-light-outline">
-                  Press Enter to send · Shift+Enter for new line
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) setSelectedImage(f);
+                      e.target.value = '';
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    title="Upload photo / notes image for inch-by-inch AI analysis"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-secondary font-label text-label-sm"
+                  >
+                    <ImagePlus className="w-4 h-4 text-light-secondary" />
+                    <span className="hidden sm:inline">Photo Notes</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleMic}
+                    title={listening ? 'Stop voice input' : 'Speak your question'}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border font-label text-label-sm ${
+                      listening
+                        ? 'bg-red-500 text-white border-red-500 animate-pulse'
+                        : 'border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:border-light-secondary'
+                    }`}
+                  >
+                    {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-light-secondary" />}
+                    <span className="hidden sm:inline">{listening ? 'Listening...' : 'Voice'}</span>
+                  </button>
+                  <span className="hidden md:inline font-label text-label-sm text-light-outline ml-2">
+                    Enter to send · Shift+Enter newline
+                  </span>
+                </div>
                 <button
                   type="submit"
-                  disabled={sending || !input.trim()}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-primary text-light-on-primary shadow-sm hover:bg-light-secondary disabled:opacity-50 font-label text-label-lg transition-colors"
+                  disabled={sending || (!input.trim() && !selectedImage)}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-primary text-light-on-primary shadow-sm disabled:opacity-50 font-label text-label-lg transition-colors"
                 >
-                  <span>Send</span>
+                  <span>{selectedImage ? 'Analyze Photo' : 'Send'}</span>
                   <Send className="w-4 h-4" />
                 </button>
               </div>

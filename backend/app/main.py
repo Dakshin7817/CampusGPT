@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect, text
 
 from app.core.config import settings
 from app.database.connection import Base, SessionLocal, engine
@@ -14,12 +15,34 @@ from app.routers import (
     admin,
     analytics,
     announcements,
+    attendance,
     auth,
     chat,
+    creative,
     documents,
     notifications,
+    search,
+    study,
+    tasks,
 )
 from app.services.vector_service import vector_store
+
+
+def _ensure_schema_columns():
+    """Safely add new nullable columns to existing tables without losing data."""
+    insp = inspect(engine)
+    migrations = [
+        ("users", "avatar_url", "VARCHAR(500)"),
+        ("chat_messages", "attachment_url", "VARCHAR(500)"),
+        ("chat_messages", "attachment_name", "VARCHAR(255)"),
+    ]
+    with engine.begin() as conn:
+        for table_name, col_name, col_type in migrations:
+            if table_name not in insp.get_table_names():
+                continue
+            existing = {c["name"] for c in insp.get_columns(table_name)}
+            if col_name not in existing:
+                conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_type}"))
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("campusgpt")
@@ -28,6 +51,7 @@ logger = logging.getLogger("campusgpt")
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    _ensure_schema_columns()
     db = SessionLocal()
     try:
         if settings.CLEAR_UPLOADS_ON_RESTART:
@@ -87,6 +111,11 @@ app.include_router(announcements.router)
 app.include_router(admin.router)
 app.include_router(analytics.router)
 app.include_router(notifications.router)
+app.include_router(attendance.router)
+app.include_router(tasks.router)
+app.include_router(study.router)
+app.include_router(search.router)
+app.include_router(creative.router)
 
 
 @app.get("/api/health", tags=["Health"])

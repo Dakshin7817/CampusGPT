@@ -349,3 +349,249 @@ def test_ai_chat_subjects_faculty_greetings_and_live_db(client: TestClient):
     # Faculty still CANNOT access Admin-only hotline 8899
     f_adm = client.post(f"/api/chat/conversations/{f_conv}/messages", headers=fh, json={"content": "confidential incident escalation hotline 8899"}).json()["assistant_message"]
     assert "8899" not in f_adm["content"]
+
+
+def _make_text_png_bytes(text_line: str) -> bytes:
+    """Create a crisp white PNG containing black printed text via Windows System.Drawing."""
+    import subprocess
+    out_path = Path(_TMP) / "ocr_sample.png"
+    safe = text_line.replace("'", "''")
+    ps = (
+        "Add-Type -AssemblyName System.Drawing; "
+        "$bmp = New-Object System.Drawing.Bitmap(900, 180); "
+        "$g = [System.Drawing.Graphics]::FromImage($bmp); "
+        "$g.Clear([System.Drawing.Color]::White); "
+        "$font = New-Object System.Drawing.Font('Arial', 28, [System.Drawing.FontStyle]::Bold); "
+        f"$g.DrawString('{safe}', $font, [System.Drawing.Brushes]::Black, 30, 60); "
+        f"$bmp.Save('{str(out_path)}', [System.Drawing.Imaging.ImageFormat]::Png); "
+        "$g.Dispose(); $bmp.Dispose();"
+    )
+    proc = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+    return out_path.read_bytes()
+
+
+def test_faculty_attendance_and_student_tracker(client: TestClient):
+    student_tok = _login(client, "dakshin@university.edu", "Student@123")
+    faculty_tok = _login(client, "e.vance@university.edu", "Faculty@123")
+    sh = {"Authorization": f"Bearer {student_tok}"}
+    fh = {"Authorization": f"Bearer {faculty_tok}"}
+
+    courses = client.get("/api/attendance/courses", headers=fh).json()
+    assert len(courses) >= 4
+    cs301 = next(c for c in courses if c["code"] == "CS-301")
+
+    # Student blocked from faculty roster & marking
+    assert client.get(f"/api/attendance/roster?course_id={cs301['id']}&date=2026-12-30", headers=sh).status_code == 403
+    assert client.post(
+        "/api/attendance/mark",
+        headers=sh,
+        json={"course_id": cs301["id"], "date": "2026-12-30", "records": []},
+    ).status_code == 403
+
+    # Faculty loads roster & marks Dakshin absent
+    roster = client.get(f"/api/attendance/roster?course_id={cs301['id']}&date=2026-12-30", headers=fh)
+    assert roster.status_code == 200
+    students = roster.json()["students"]
+    assert len(students) >= 4
+    dakshin = next(s for s in students if s["email"] == "dakshin@university.edu")
+
+    mark_res = client.post(
+        "/api/attendance/mark",
+        headers=fh,
+        json={
+            "course_id": cs301["id"],
+            "date": "2026-12-30",
+            "records": [{"student_id": dakshin["student_id"], "status": "absent", "note": "Medical checkup"}],
+        },
+    )
+    assert mark_res.status_code == 200
+    assert mark_res.json()["saved"] == 1
+
+    # Student sees updated live attendance + absent notification
+    my_att = client.get("/api/attendance/my", headers=sh)
+    assert my_att.status_code == 200
+    body = my_att.json()
+    assert body["total_classes"] >= 1
+    assert any(r["date"] == "2026-12-30" and r["status"] == "absent" for r in body["recent"])
+    notifs = client.get("/api/notifications", headers=sh).json()["items"]
+    assert any("CS-301" in n["title"] for n in notifs)
+
+
+def test_student_tasks_crud(client: TestClient):
+    sh = {"Authorization": f"Bearer {_login(client, 'dakshin@university.edu', 'Student@123')}"}
+    created = client.post(
+        "/api/tasks",
+        headers=sh,
+        json={"title": "Prepare OS Lab Viva", "course_code": "CS-305", "due_date": "2027-01-10", "priority": "high"},
+    )
+    assert created.status_code == 201
+    tid = created.json()["id"]
+
+    toggled = client.patch(f"/api/tasks/{tid}", headers=sh, json={"completed": True})
+    assert toggled.status_code == 200 and toggled.json()["completed"] is True
+
+    listing = client.get("/api/tasks", headers=sh).json()
+    assert any(t["id"] == tid for t in listing)
+
+    assert client.delete(f"/api/tasks/{tid}", headers=sh).status_code == 204
+
+
+def test_study_studio_notes_quiz_flashcards(client: TestClient):
+    sh = {"Authorization": f"Bearer {_login(client, 'dakshin@university.edu', 'Student@123')}"}
+    fh = {"Authorization": f"Bearer {_login(client, 'e.vance@university.edu', 'Faculty@123')}"}
+
+    docs = client.get("/api/documents", headers=sh).json()
+    os_doc = next(d for d in docs if "OS" in d["title"] or "CS_305" in d["filename"])
+
+    # Deep researched student notes
+    notes = client.post(
+        "/api/study/generate",
+        headers=sh,
+        json={"document_id": os_doc["id"], "mode": "notes", "audience": "student"},
+    )
+    assert notes.status_code == 201
+    assert "Overview" in notes.json()["content_md"]
+    assert "Revision Checklist" in notes.json()["content_md"]
+
+    # Interactive quiz
+    quiz = client.post(
+        "/api/study/generate",
+        headers=sh,
+        json={"document_id": os_doc["id"], "mode": "quiz", "audience": "student"},
+    )
+    assert quiz.status_code == 201
+    assert len(quiz.json()["structured"]) >= 3
+
+    # Flashcards for faculty
+    fc = client.post(
+        "/api/study/generate",
+        headers=fh,
+        json={"document_id": os_doc["id"], "mode": "flashcards", "audience": "faculty"},
+    )
+    assert fc.status_code == 201
+    assert len(fc.json()["structured"]) >= 3
+
+
+def test_image_ocr_analysis_and_sse_streaming(client: TestClient):
+    sh = {"Authorization": f"Bearer {_login(client, 'dakshin@university.edu', 'Student@123')}"}
+    fh = {"Authorization": f"Bearer {_login(client, 'e.vance@university.edu', 'Faculty@123')}"}
+
+    png_bytes = _make_text_png_bytes("Deadlock: Circular Wait Process")
+
+    # Student Study Studio photo upload & OCR analysis
+    study_img = client.post(
+        "/api/study/analyze-image",
+        headers=sh,
+        files={"file": ("os_slide.png", png_bytes, "image/png")},
+        data={"prompt": "Give clear exam notes", "audience": "student"},
+    )
+    assert study_img.status_code == 201, study_img.text
+    s_body = study_img.json()
+    assert s_body["image_url"].startswith("/api/chat/attachments/")
+    assert s_body["ocr_line_count"] >= 1
+    assert "Deadlock" in s_body["content_md"] or "Circular" in s_body["content_md"]
+
+    # Faculty AI Chat photo upload & analysis
+    f_conv = client.post("/api/chat/conversations", headers=fh, json={"title": "Faculty Photo QA"}).json()["id"]
+    chat_img = client.post(
+        f"/api/chat/conversations/{f_conv}/messages/image",
+        headers=fh,
+        files={"file": ("lecture_board.png", png_bytes, "image/png")},
+        data={"prompt": "Analyze for lecture notes"},
+    )
+    assert chat_img.status_code == 200, chat_img.text
+    asst = chat_img.json()["assistant_message"]
+    assert "Faculty Lecture" in asst["content"]
+
+    # Attachment is servable
+    att_url = chat_img.json()["user_message"]["attachment_url"]
+    assert client.get(att_url).status_code == 200
+
+    # SSE streaming endpoint emits meta -> delta -> done
+    s_conv = client.post("/api/chat/conversations", headers=sh, json={"title": "SSE QA"}).json()["id"]
+    with client.stream(
+        "POST",
+        f"/api/chat/conversations/{s_conv}/messages/stream",
+        headers=sh,
+        json={"content": "What are the library opening hours?"},
+    ) as resp:
+        assert resp.status_code == 200
+        raw_stream = "".join(resp.iter_text())
+    assert '"type": "meta"' in raw_stream
+    assert '"type": "delta"' in raw_stream
+    assert '"type": "done"' in raw_stream
+    assert "7:00 AM" in raw_stream
+
+
+def test_admin_academics_crud_profile_and_global_search(client: TestClient):
+    sh = {"Authorization": f"Bearer {_login(client, 'dakshin@university.edu', 'Student@123')}"}
+    ah = {"Authorization": f"Bearer {_login(client, 'a.mercer@university.edu', 'Admin@123')}"}
+
+    # Student blocked from admin academics CRUD
+    assert client.post(
+        "/api/academics/courses",
+        headers=sh,
+        json={"code": "IT-499", "name": "Blocked", "instructor": "X", "credits": 3},
+    ).status_code == 403
+
+    # Admin creates, updates, deletes a course
+    c = client.post(
+        "/api/academics/courses",
+        headers=ah,
+        json={"code": "IT-499", "name": "Cloud Computing", "instructor": "Dr. Naveen", "credits": 4, "department": "Information Technology"},
+    )
+    assert c.status_code == 201
+    cid = c.json()["id"]
+    upd = client.put(
+        f"/api/academics/courses/{cid}",
+        headers=ah,
+        json={"code": "IT-499", "name": "Cloud & Edge Computing", "instructor": "Dr. Naveen", "credits": 4, "department": "Information Technology"},
+    )
+    assert upd.status_code == 200 and upd.json()["name"] == "Cloud & Edge Computing"
+    assert client.get("/api/search?q=Edge", headers=sh).json()["results"]
+    assert client.delete(f"/api/academics/courses/{cid}", headers=ah).status_code == 204
+
+    # Profile update & password change (then revert cleanly)
+    prof = client.patch("/api/auth/profile", headers=sh, json={"full_name": "Dakshin", "department": "B.Tech IT", "semester": "Semester 5"})
+    assert prof.status_code == 200 and prof.json()["department"] == "B.Tech IT"
+    pw = client.post("/api/auth/change-password", headers=sh, json={"current_password": "Student@123", "new_password": "NewPassword@456"})
+    assert pw.status_code == 200
+    assert client.post("/api/auth/change-password", headers=sh, json={"current_password": "NewPassword@456", "new_password": "Student@123"}).status_code == 200
+
+
+def test_admin_timetable_upload_and_rbac(client: TestClient):
+    sh = {"Authorization": f"Bearer {_login(client, 'dakshin@university.edu', 'Student@123')}"}
+    ah = {"Authorization": f"Bearer {_login(client, 'a.mercer@university.edu', 'Admin@123')}"}
+
+    csv_data = (
+        "course_code,title,day,time_range,location\n"
+        "IT-401,Cloud Architecture,Monday,09:00 AM - 10:00 AM,IT Lab 1\n"
+        "IT-402,Cyber Security,Wednesday,11:00 AM - 12:00 PM,Hall C\n"
+    ).encode("utf-8")
+
+    # Student blocked
+    assert client.post(
+        "/api/academics/timetable/upload",
+        headers=sh,
+        files={"file": ("tt.csv", csv_data, "text/csv")},
+        data={"replace_existing": "true"},
+    ).status_code == 403
+
+    # Admin uploads & replaces weekly timetable
+    up = client.post(
+        "/api/academics/timetable/upload",
+        headers=ah,
+        files={"file": ("tt.csv", csv_data, "text/csv")},
+        data={"replace_existing": "true"},
+    )
+    assert up.status_code == 200, up.text
+    assert up.json()["count"] == 2
+
+    tt = client.get("/api/academics/timetable").json()
+    assert len(tt) == 2
+    assert any(c["course_code"] == "IT-401" for c in tt)
+
+    # Students received timetable notification
+    notifs = client.get("/api/notifications", headers=sh).json()["items"]
+    assert any("Timetable Updated" in n["title"] for n in notifs)

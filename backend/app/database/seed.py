@@ -6,11 +6,13 @@ from app.core.config import settings
 from app.core.security import hash_password
 from app.database.models import (
     Announcement,
+    AttendanceRecord,
     CampusResource,
     Course,
     Document,
     Role,
     ScheduleItem,
+    StudentTask,
     User,
 )
 from app.services.rag_service import index_document
@@ -278,6 +280,9 @@ def seed_database(db: Session) -> None:
     # 2. Demo Users
     demo_users = [
         ("dakshin@university.edu", "Dakshin", "Student@123", "student", "Computer Science", "Semester 5"),
+        ("arjun.k@university.edu", "Arjun Kumar", "Student@123", "student", "Information Technology", "Semester 5"),
+        ("priya.s@university.edu", "Priya Sharma", "Student@123", "student", "Information Technology", "Semester 5"),
+        ("karthik.r@university.edu", "Karthik Raja", "Student@123", "student", "Computer Science", "Semester 5"),
         ("e.vance@university.edu", "Prof. Elena Vance", "Faculty@123", "faculty", "Computer Science", None),
         ("a.mercer@university.edu", "Dr. Alan Mercer", "Admin@123", "admin", "Administration", None),
     ]
@@ -468,3 +473,51 @@ def seed_database(db: Session) -> None:
         except Exception:
             pass
     db.commit()
+
+    # 8. Seed baseline Attendance Records (so Faculty & Student attendance views have realistic initial data)
+    if db.query(AttendanceRecord).count() == 0:
+        faculty_user = db.query(User).filter(User.email == "e.vance@university.edu").first()
+        students = (
+            db.query(User)
+            .join(Role, User.role_id == Role.id)
+            .filter(Role.name == "student")
+            .order_by(User.id.asc())
+            .all()
+        )
+        courses = db.query(Course).order_by(Course.code.asc()).all()
+        sample_dates = ["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-26", "2026-12-28", "2026-12-29"]
+        for c_idx, course in enumerate(courses):
+            for d_idx, dt in enumerate(sample_dates):
+                for s_idx, stu in enumerate(students):
+                    # Realistic pattern with occasional absence/late
+                    if (c_idx == 1 and d_idx == 2 and s_idx == 0):
+                        st = "absent"
+                    elif (s_idx == 2 and d_idx in (1, 4)):
+                        st = "absent"
+                    elif (s_idx == 1 and d_idx == 3 and c_idx == 0):
+                        st = "late"
+                    else:
+                        st = "present"
+                    db.add(
+                        AttendanceRecord(
+                            student_id=stu.id,
+                            course_id=course.id,
+                            date=dt,
+                            status=st,
+                            marked_by_id=faculty_user.id if faculty_user else None,
+                        )
+                    )
+        db.commit()
+
+    # 9. Seed starter Study Tasks for Dakshin
+    if db.query(StudentTask).count() == 0:
+        dakshin_u = db.query(User).filter(User.email == "dakshin@university.edu").first()
+        if dakshin_u:
+            db.add_all(
+                [
+                    StudentTask(user_id=dakshin_u.id, title="Finish Graph Traversal Assignment", course_code="CS-301", due_date="2027-01-02", priority="high", completed=False, notes="Review BFS, DFS & Dijkstra complexity proofs"),
+                    StudentTask(user_id=dakshin_u.id, title="Revise Deadlocks & Banker's Algorithm", course_code="CS-305", due_date="2027-01-05", priority="medium", completed=False, notes="Prepare summary sheet from CS-305 notes"),
+                    StudentTask(user_id=dakshin_u.id, title="Complete Probability Problem Set 4", course_code="MA-204", due_date="2027-01-08", priority="low", completed=True, notes="Bayes theorem exercises checked"),
+                ]
+            )
+            db.commit()

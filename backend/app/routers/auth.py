@@ -1,5 +1,8 @@
 """Authentication router: Register, JSON Login, OAuth2 Token (Swagger), Me, Forgot Password."""
-from fastapi import APIRouter, Depends, HTTPException, status
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -14,11 +17,14 @@ from app.database.connection import get_db
 from app.database.models import Role, User
 from app.schemas import (
     AuthResponse,
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     LoginRequest,
+    ProfileUpdateRequest,
     RegisterRequest,
     UserOut,
 )
+from app.services.vision_service import get_avatar_dir, validate_and_save_image
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -31,6 +37,7 @@ def _to_user_out(user: User) -> UserOut:
         role=user.role.name if user.role else "student",
         department=user.department,
         semester=user.semester,
+        avatar_url=user.avatar_url,
         is_active=user.is_active,
         created_at=user.created_at,
     )
@@ -117,6 +124,69 @@ def oauth2_token(
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)):
     return _to_user_out(user)
+
+
+@router.patch("/profile", response_model=UserOut)
+def update_profile(
+    payload: ProfileUpdateRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    user.full_name = payload.full_name.strip()
+    if payload.department is not None:
+        user.department = payload.department.strip() or None
+    if payload.semester is not None:
+        user.semester = payload.semester.strip() or None
+    db.commit()
+    db.refresh(user)
+    return _to_user_out(user)
+
+
+@router.post("/change-password")
+def change_password(
+    payload: ChangePasswordRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    if payload.current_password == payload.new_password:
+        raise HTTPException(status_code=400, detail="New password must be different from current password.")
+    user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    return {"status": "ok", "message": "Password updated successfully."}
+
+
+@router.post("/avatar", response_model=UserOut)
+async def upload_avatar(
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    data = await file.read()
+    try:
+        stored_name, _dest, _mime = validate_and_save_image(
+            file.filename or "avatar.png",
+            data,
+            target_dir=get_avatar_dir(),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    user.avatar_url = f"/api/auth/avatars/{stored_name}"
+    db.commit()
+    db.refresh(user)
+    return _to_user_out(user)
+
+
+@router.get("/avatars/{filename}")
+def serve_avatar(filename: str):
+    if "/" in filename or "\\" in filename or ".." in filename:
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+    folder = get_avatar_dir().resolve()
+    fp = (folder / filename).resolve()
+    if not str(fp).startswith(str(folder)) or not fp.exists():
+        raise HTTPException(status_code=404, detail="Avatar not found.")
+    return FileResponse(fp)
 
 
 @router.post("/forgot-password")

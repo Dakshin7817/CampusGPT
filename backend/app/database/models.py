@@ -10,6 +10,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
 
@@ -40,6 +41,7 @@ class User(Base):
     role_id = Column(Integer, ForeignKey("roles.id"), nullable=False)
     department = Column(String(120), nullable=True, default="Computer Science")
     semester = Column(String(60), nullable=True, default="Semester 5")
+    avatar_url = Column(String(500), nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
@@ -81,6 +83,8 @@ class ChatMessage(Base):
     retrieval_ms = Column(Integer, nullable=True)
     provider_used = Column(String(64), nullable=True)
     feedback = Column(String(16), nullable=True)  # up | down | None
+    attachment_url = Column(String(500), nullable=True)
+    attachment_name = Column(String(255), nullable=True)
     created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
     conversation = relationship("Conversation", back_populates="messages")
@@ -219,3 +223,75 @@ class Notification(Base):
     created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False, index=True)
 
     user = relationship("User")
+
+
+class AttendanceRecord(Base):
+    __tablename__ = "attendance_records"
+    __table_args__ = (
+        UniqueConstraint("student_id", "course_id", "date", name="uq_attendance_student_course_date"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True)
+    date = Column(String(16), nullable=False, index=True)  # YYYY-MM-DD
+    status = Column(String(20), nullable=False, default="present")  # present | absent | late | excused
+    marked_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    note = Column(String(255), nullable=True)
+    updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    student = relationship("User", foreign_keys=[student_id])
+    course = relationship("Course", foreign_keys=[course_id])
+    marked_by = relationship("User", foreign_keys=[marked_by_id])
+
+
+class StudentTask(Base):
+    __tablename__ = "student_tasks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(220), nullable=False)
+    course_code = Column(String(32), nullable=True)
+    due_date = Column(String(32), nullable=True)  # YYYY-MM-DD
+    priority = Column(String(20), nullable=False, default="medium")  # low | medium | high
+    completed = Column(Boolean, default=False, nullable=False, index=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    user = relationship("User")
+
+
+class StudyNote(Base):
+    __tablename__ = "study_notes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(255), nullable=False)
+    source_type = Column(String(32), nullable=False, default="topic")  # document | topic | image
+    document_id = Column(Integer, ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
+    mode = Column(String(32), nullable=False, default="notes")  # notes | quiz | flashcards | summary
+    audience = Column(String(20), nullable=False, default="student")  # student | faculty
+    content_md = Column(Text, nullable=False, default="")
+    structured_json = Column(Text, nullable=False, default="[]")
+    image_url = Column(String(500), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    user = relationship("User")
+    document = relationship("Document")
+
+
+class AttendanceQrSession(Base):
+    __tablename__ = "attendance_qr_sessions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True)
+    date = Column(String(16), nullable=False, index=True)
+    code = Column(String(12), unique=True, nullable=False, index=True)
+    created_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    course = relationship("Course")
+    created_by = relationship("User")

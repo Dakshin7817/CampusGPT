@@ -10,10 +10,12 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { PortalLayout } from '../components/PortalLayout';
+import { AttendanceRing } from '../components/AttendanceRing';
 import { Badge } from '../components/Badge';
+import { TiltCard } from '../components/TiltCard';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
-import type { AnnouncementItem, Conversation, ScheduleItem } from '../types';
+import type { AnnouncementItem, Conversation, MyAttendance, ScheduleItem } from '../types';
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -23,6 +25,7 @@ export const StudentDashboard: React.FC = () => {
   const [deadlines, setDeadlines] = useState<ScheduleItem[]>([]);
   const [notices, setNotices] = useState<AnnouncementItem[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [attendance, setAttendance] = useState<MyAttendance | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -30,13 +33,17 @@ export const StudentDashboard: React.FC = () => {
       api.get<ScheduleItem[]>('/academics/deadlines').catch(() => ({ data: [] })),
       api.get<AnnouncementItem[]>('/announcements?is_event=false&limit=2').catch(() => ({ data: [] })),
       api.get<Conversation[]>('/chat/conversations').catch(() => ({ data: [] })),
-    ]).then(([t, d, n, c]) => {
+      user?.role === 'student'
+        ? api.get<MyAttendance>('/attendance/my').catch(() => ({ data: null }))
+        : Promise.resolve({ data: null }),
+    ]).then(([t, d, n, c, a]) => {
       setClasses(t.data.slice(0, 3));
       setDeadlines(d.data.slice(0, 3));
       setNotices(n.data.slice(0, 2));
       setConversations(c.data.slice(0, 3));
+      setAttendance(a.data);
     });
-  }, []);
+  }, [user?.role]);
 
   const handleAsk = (e: React.FormEvent) => {
     e.preventDefault();
@@ -149,6 +156,58 @@ export const StudentDashboard: React.FC = () => {
             </div>
           </Link>
         </section>
+
+        {/* Subject-wise Circular Attendance Rings (Student Portal) */}
+        {user?.role === 'student' && attendance && attendance.subjects.length > 0 && (
+          <section
+            aria-label="Subject Attendance Percentages"
+            className="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-6 shadow-sm flex flex-col gap-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-headline text-headline-sm text-light-on-surface">
+                  My Attendance by Subject
+                </h3>
+                <p className="font-body text-body-sm text-light-on-surface-variant">
+                  Live faculty-marked attendance · Overall: <strong>{attendance.overall_pct}%</strong> ({attendance.total_attended}/{attendance.total_classes})
+                </p>
+              </div>
+              <Link
+                to="/attendance"
+                className="font-label text-label-md text-light-secondary hover:underline"
+              >
+                Full tracker &amp; calculator →
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              {attendance.subjects.map((sub) => (
+                <TiltCard
+                  key={sub.course_id}
+                  className="rounded-xl bg-light-surface-container-low/60 border border-light-outline-variant"
+                >
+                  <Link
+                    to="/attendance"
+                    className="flex flex-col items-center text-center gap-2.5 p-4 h-full"
+                  >
+                    <AttendanceRing
+                      percent={sub.pct}
+                      size={86}
+                      strokeWidth={8}
+                      label={sub.eligible ? 'OK' : 'LOW'}
+                    />
+                    <div className="min-w-0 w-full">
+                      <p className="font-mono text-mono-sm font-bold text-light-secondary">{sub.code}</p>
+                      <p className="font-title text-title-sm text-light-on-surface truncate">{sub.name}</p>
+                      <p className="font-body text-body-sm text-light-on-surface-variant">
+                        {sub.attended}/{sub.total} classes
+                      </p>
+                    </div>
+                  </Link>
+                </TiltCard>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Main Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

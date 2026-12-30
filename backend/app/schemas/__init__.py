@@ -15,8 +15,20 @@ class UserOut(BaseModel):
     role: str
     department: Optional[str] = None
     semester: Optional[str] = None
+    avatar_url: Optional[str] = None
     is_active: bool
     created_at: datetime
+
+
+class ProfileUpdateRequest(BaseModel):
+    full_name: str = Field(..., min_length=1, max_length=150)
+    department: Optional[str] = Field(default=None, max_length=120)
+    semester: Optional[str] = Field(default=None, max_length=60)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=6, max_length=128)
 
 
 class RegisterRequest(BaseModel):
@@ -63,6 +75,8 @@ class ChatMessageOut(BaseModel):
     retrieval_ms: Optional[int] = None
     provider_used: Optional[str] = None
     feedback: Optional[str] = None
+    attachment_url: Optional[str] = None
+    attachment_name: Optional[str] = None
     created_at: datetime
 
 
@@ -138,3 +152,83 @@ class RoleUpdateRequest(BaseModel):
 
 class StatusUpdateRequest(BaseModel):
     is_active: bool
+
+
+class AttendanceEntry(BaseModel):
+    student_id: int
+    status: Literal["present", "absent", "late", "excused"]
+    note: Optional[str] = Field(default=None, max_length=255)
+
+
+class AttendanceBulkMarkRequest(BaseModel):
+    course_id: int
+    date: str = Field(..., min_length=8, max_length=16)  # YYYY-MM-DD
+    records: List[AttendanceEntry]
+
+
+class StudentTaskCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=220)
+    course_code: Optional[str] = Field(default=None, max_length=32)
+    due_date: Optional[str] = Field(default=None, max_length=32)
+    priority: Literal["low", "medium", "high"] = "medium"
+    notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+class StudentTaskUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=220)
+    course_code: Optional[str] = Field(default=None, max_length=32)
+    due_date: Optional[str] = Field(default=None, max_length=32)
+    priority: Optional[Literal["low", "medium", "high"]] = None
+    completed: Optional[bool] = None
+    notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+class StudentTaskOut(BaseModel):
+    id: int
+    title: str
+    course_code: Optional[str] = None
+    due_date: Optional[str] = None
+    priority: str
+    completed: bool
+    notes: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class StudyGenerateRequest(BaseModel):
+    document_id: Optional[int] = None
+    topic: Optional[str] = Field(default=None, max_length=200)
+    raw_text: Optional[str] = Field(default=None, max_length=20000)
+    mode: Literal["notes", "quiz", "flashcards", "summary"] = "notes"
+    audience: Literal["student", "faculty"] = "student"
+
+
+class CourseUpsertRequest(BaseModel):
+    code: str = Field(..., min_length=2, max_length=32)
+    name: str = Field(..., min_length=2, max_length=180)
+    instructor: str = Field(..., min_length=2, max_length=120)
+    credits: int = Field(default=3, ge=1, le=10)
+    department: str = Field(default="Computer Science", max_length=120)
+    semester: str = Field(default="Semester 5", max_length=60)
+    attendance_pct: float = Field(default=90.0, ge=0.0, le=100.0)
+    description: str = Field(default="", max_length=255)
+
+
+class ScheduleUpsertRequest(BaseModel):
+    kind: Literal["class", "exam", "deadline", "calendar"]
+    course_code: Optional[str] = Field(default=None, max_length=32)
+    title: str = Field(..., min_length=2, max_length=200)
+    day_or_date: str = Field(..., min_length=2, max_length=80)
+    time_range: str = Field(default="", max_length=80)
+    location: str = Field(default="", max_length=160)
+    status: Optional[str] = Field(default=None, max_length=40)
+
+
+class ResourceUpsertRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    category: str = Field(default="academic", max_length=64)
+    hours: str = Field(..., min_length=2, max_length=80)
+    summary: str = Field(..., min_length=2, max_length=255)
+    details: str = Field(..., min_length=2, max_length=4000)
+    contact: str = Field(default="", max_length=160)
+    icon: str = Field(default="departments", max_length=40)

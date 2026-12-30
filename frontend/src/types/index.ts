@@ -7,6 +7,7 @@ export interface User {
   role: UserRole;
   department: string | null;
   semester: string | null;
+  avatar_url?: string | null;
   is_active: boolean;
   created_at: string;
 }
@@ -37,6 +38,8 @@ export interface ChatMessage {
   retrieval_ms?: number | null;
   provider_used?: string | null;
   feedback?: 'up' | 'down' | null;
+  attachment_url?: string | null;
+  attachment_name?: string | null;
   created_at: string;
 }
 
@@ -152,4 +155,117 @@ export interface FeedbackEntry {
   question: string | null;
   answer_preview: string | null;
   created_at: string;
+}
+
+export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
+
+export interface AttendanceStats {
+  attended: number;
+  present: number;
+  late: number;
+  excused: number;
+  absent: number;
+  total: number;
+  pct: number;
+  eligible: boolean;
+  safe_skips: number;
+  classes_needed_for_75: number;
+}
+
+export interface RosterStudent {
+  student_id: number;
+  full_name: string;
+  email: string;
+  department: string | null;
+  semester: string | null;
+  status: AttendanceStatus;
+  note: string;
+  already_saved: boolean;
+  overall: AttendanceStats;
+}
+
+export interface AttendanceRoster {
+  course: { id: number; code: string; name: string; instructor: string };
+  date: string;
+  saved_count: number;
+  students: RosterStudent[];
+}
+
+export interface AttendanceSessionSummary {
+  course_id: number;
+  course_code: string;
+  course_name: string;
+  date: string;
+  present: number;
+  absent: number;
+  late: number;
+  excused: number;
+  total: number;
+}
+
+export interface MyAttendance {
+  overall_pct: number;
+  total_attended: number;
+  total_classes: number;
+  subjects: (AttendanceStats & {
+    course_id: number;
+    code: string;
+    name: string;
+    instructor: string;
+    credits: number;
+  })[];
+  recent: {
+    id: number;
+    date: string;
+    course_code: string;
+    course_name: string;
+    status: AttendanceStatus;
+    note: string | null;
+  }[];
+}
+
+export interface StudentTask {
+  id: number;
+  title: string;
+  course_code: string | null;
+  due_date: string | null;
+  priority: 'low' | 'medium' | 'high';
+  completed: boolean;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface QuizQuestion {
+  question: string;
+  options: string[];
+  correct_index: number;
+  explanation: string;
+}
+
+export interface FlashcardItem {
+  front: string;
+  back: string;
+  tag?: string;
+}
+
+export interface StudyNote {
+  id: number;
+  title: string;
+  source_type: 'document' | 'topic' | 'image';
+  document_id: number | null;
+  mode: 'notes' | 'quiz' | 'flashcards' | 'summary';
+  audience: 'student' | 'faculty';
+  content_md: string;
+  structured: any[];
+  image_url: string | null;
+  created_at: string;
+  ocr_line_count?: number;
+}
+
+export interface GlobalSearchResult {
+  type: string;
+  title: string;
+  subtitle: string;
+  to: string;
 }

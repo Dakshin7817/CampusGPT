@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { LandingPage } from './pages/LandingPage';
@@ -14,13 +15,21 @@ import { DocumentsPage } from './pages/DocumentsPage';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { KnowledgeBasePage } from './pages/KnowledgeBasePage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
+import { AttendancePage } from './pages/AttendancePage';
+import { StudyStudioPage } from './pages/StudyStudioPage';
+import { StudentToolsPage } from './pages/StudentToolsPage';
+import { AdminAcademicsPage } from './pages/AdminAcademicsPage';
+import { ExamLabPage } from './pages/ExamLabPage';
+import { StudyPlannerPage } from './pages/StudyPlannerPage';
+import { CareerCoachPage } from './pages/CareerCoachPage';
 
 export const App: React.FC = () => {
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <BrowserRouter>
-          <Routes>
+    <ThemeProvider>
+      <AuthProvider>
+        <ToastProvider>
+          <BrowserRouter>
+            <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<AuthPage initialMode="login" />} />
             <Route path="/register" element={<AuthPage initialMode="register" />} />
@@ -73,12 +82,68 @@ export const App: React.FC = () => {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/attendance"
+              element={
+                <ProtectedRoute>
+                  <AttendancePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/study-studio"
+              element={
+                <ProtectedRoute>
+                  <StudyStudioPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/tools"
+              element={
+                <ProtectedRoute>
+                  <StudentToolsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/exam-lab"
+              element={
+                <ProtectedRoute>
+                  <ExamLabPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/planner"
+              element={
+                <ProtectedRoute>
+                  <StudyPlannerPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/career"
+              element={
+                <ProtectedRoute>
+                  <CareerCoachPage />
+                </ProtectedRoute>
+              }
+            />
 
             <Route
               path="/admin"
               element={
                 <ProtectedRoute allowedRoles={['admin']}>
                   <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/academics"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminAcademicsPage />
                 </ProtectedRoute>
               }
             />
@@ -100,10 +165,11 @@ export const App: React.FC = () => {
             />
 
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </ToastProvider>
-    </AuthProvider>
+            </Routes>
+          </BrowserRouter>
+        </ToastProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 };
 
