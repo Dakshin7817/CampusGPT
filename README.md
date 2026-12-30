@@ -1,102 +1,133 @@
-# CampusGPT — Your Intelligent University Assistant
+# 🎓 CampusGPT — Your University, One Intelligent Assistant
 
-Full-stack University AI Assistant built with **React + TypeScript + Vite + Tailwind CSS** (`frontend/`) and **Python FastAPI + SQLAlchemy + LangChain + ChromaDB** (`backend/`), preserving the Google Stitch **CampusGPT Academic SaaS** design system.
+> **A full-stack, role-based University AI Assistant** powered by **Google Gemini 3.5 Flash Lite + Vision**, **3072-dim Semantic RAG**, **Live QR Attendance with Circular Rings**, **5 Creative AI Study & Placement Tools**, and **Dual Glass UI with Apple VisionOS-Style 3D Micro-Interactions**.
 
-> All original Google Stitch exports (`campusgpt_*` folders and `campusgpt_design_system.md`) remain **untouched** as backups. The earlier static HTML prototype is preserved under `legacy_static_frontend/`.
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-campusgpt--tau.vercel.app-2563EB?style=for-the-badge&logo=vercel)](https://campusgpt-tau.vercel.app)
+[![GitHub Repo](https://img.shields.io/badge/Source-Dakshin7817%2FCampusGPT-0F172A?style=for-the-badge&logo=github)](https://github.com/Dakshin7817/CampusGPT)
+[![Built By](https://img.shields.io/badge/Developer-Dakshin%20(B.Tech%20IT)-7C3AED?style=for-the-badge)](#)
 
-## Project Structure
+---
 
-```text
-stitch_campusgpt_university_ai_platform/
-├── frontend/                   # React + TypeScript + Vite + Tailwind + Lucide + Axios + Router
-├── backend/                    # Python FastAPI + SQLAlchemy + LangChain + RAG + JWT/RBAC
-│   ├── app/
-│   │   ├── core/               # config.py, security.py (PBKDF2 + JWT + RBAC)
-│   │   ├── database/           # connection.py, models.py (12 tables), seed.py
-│   │   ├── routers/            # auth, chat, documents, academics, announcements, admin, analytics
-│   │   ├── schemas/            # Pydantic v2 DTOs
-│   │   └── services/           # document, embedding, vector, llm, rag
-│   ├── tests/                  # Pytest automated test suite
-│   ├── requirements.txt
-│   ├── requirements-chroma.txt # Optional ChromaDB + PostgreSQL driver (Docker / Python 3.11-3.13)
-│   └── Dockerfile
-├── chroma_db/                  # Persistent vector index storage
-├── documents/                  # Uploaded & seeded official university documents
-├── docker-compose.yml          # PostgreSQL 16 + FastAPI (ChromaDB) + React/Nginx
-├── PROJECT_ARCHITECTURE.md     # System architecture, schema, API map & RAG pipeline
-├── DEVELOPMENT_PLAN.md         # 12-phase roadmap
-├── .env.example                # Environment variable template (NO secrets committed)
-├── campusgpt_*/                # Untouched original Google Stitch backups
-└── legacy_static_frontend/     # Archived Phase 1 static HTML version
-```
+## 🌐 Live Links
 
-## Quick Start (Local Development — Zero API Keys Required)
+| Resource | URL |
+| --- | --- |
+| **Live Production App** | https://campusgpt-tau.vercel.app |
+| **API Health Check** | https://campusgpt-tau.vercel.app/api/health |
+| **Swagger API Docs** | https://campusgpt-tau.vercel.app/docs |
+| **Source Code** | https://github.com/Dakshin7817/CampusGPT |
 
-### 1. Start the Backend (FastAPI)
+---
 
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
-```
+## ✨ Key Features
 
-- Swagger API Docs: `http://127.0.0.1:8000/docs`
-- Health Check: `http://127.0.0.1:8000/api/health`
-- On first startup, the backend automatically creates the SQLite database (`backend/campusgpt.db`), seeds demo users/courses/timetables/notices/resources, writes **5 sample official university documents** into `documents/`, and chunks/embeds/indexes them into the persistent vector store.
+### 🤖 AI Chat Assistant (`/chat`)
+- Powered by **Google Gemini (`gemini-3.5-flash-lite`)** with **3072-dim embeddings (`gemini-embedding-001`)**
+- Grounded **Retrieval-Augmented Generation (RAG)** with clickable document & page citations
+- Natural **English & Tanglish** conversation support + **live SQL database lookups**
+- **Real SSE token streaming**, **Voice Input (Mic)**, **Read-Aloud (TTS)**, and **MD / PDF Export**
+- **Photo / Notes Upload** → inch-by-inch visual analysis via **Gemini Vision** (with offline **Windows WinRT OCR** fallback)
 
-### 2. Start the Frontend (React + Vite)
+### 📅 Attendance Register, Live QR & Circular Rings (`/attendance`)
+- **Faculty / Admin:** Mark **Present / Absent / Late / Excused** across all subjects, bulk mark, session history **Edit** with smooth auto-scroll, and **automatic absent alerts**
+- **Live QR Check-In:** Generate a scannable **QR code + 6-character code** (90s timer) with live checked-in student list
+- **Students:** Live **circular SVG attendance rings** on both `/student` and `/attendance` + **Safe Skip / Recovery Calculator** (75% exam eligibility)
 
-```powershell
-cd frontend
-npm.cmd run dev
-```
+### 🧠 Smart Study Studio (`/study-studio`)
+- Works for both **Students & Faculty** (`Student Notes` vs `Faculty Lecture Guide` toggle)
+- Inputs: **Indexed KB Document**, **Custom Topic / Pasted Text**, or **Photo OCR**
+- Outputs: **Deep Researched Notes**, **High-Yield Summary**, **Interactive MCQ Quiz**, **3D Flip Flashcards**, and **Interactive SVG Mind Map Generator**
 
-Open `http://localhost:5173/`. Vite proxies `/api` requests automatically to `http://127.0.0.1:8000`.
+### 🚀 Creative AI Suite
+- **Exam Paper & Mock Viva Voice Lab (`/exam-lab`):** University-pattern question paper (5×2, 3×10, 1×16) with Answer Key toggle + spoken Viva examiner scoring answers out of 10
+- **Smart Study Planner (`/planner`):** Live exam countdown cards + personalized day-by-day Gemini study schedule
+- **Placement Resume & Interview Coach (`/career`):** Upload PDF/DOCX/TXT resume for **ATS Score Ring (0–100)**, missing keywords, before → after rewrites & tailored mock interview questions
+- **GPA / CGPA & Task Tracker (`/tools`):** Live SGPA/CGPA calculator + persistent assignment/study task CRUD
 
-### Seeded Demo Accounts (Configurable via `SEED_DEMO_DATA=false` in `.env`)
+### 🛠 Admin Console (`/admin`)
+- **Manage Timetable (`/admin/academics?tab=timetable`):** Bulk upload **CSV / PDF / DOCX / TXT** (Gemini-parsed) + interactive **Monday–Saturday visual grid editor** + automatic student/faculty alerts
+- **Academics CRUD:** Create, edit, and delete courses, exams, deadlines, calendar events & 9 campus resource hubs
+- **Knowledge Base (`/admin/knowledge-base`):** Drag-and-drop PDF/DOCX/TXT ingestion, re-index, RBAC permissions (`public` / `student` / `faculty` / `admin`) & delete
+- **Analytics (`/admin/analytics`):** Real database-backed query trends, active users, satisfaction %, latency & unanswered question queue
+
+### 🎨 UI/UX & Security
+- **Dual Glass Themes:** Dreamy Pastel iOS Light Glass ↔ Midnight Glass Dark Mode
+- **Apple VisionOS-Style 3D Micro-Interactions:** Subtle 60fps pointer tilt & specular glare
+- **`Ctrl + K` Global Quick Search**, **Profile / Avatar / Password Change**, and **Real-Time Notifications**
+- **JWT (`HS256`) + Salted PBKDF2-SHA256** authentication with strict **RBAC** enforcement
+
+---
+
+## 🛠 Technology Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Frontend** | React 18, TypeScript 5.7, Vite 6, Tailwind CSS 3.4, React Router 6, Axios, Lucide React, `qrcode.react` |
+| **Backend** | Python (3.12 prod / 3.15 local), FastAPI, SQLAlchemy 2, Pydantic v2, Uvicorn |
+| **AI & RAG** | Google Gemini (`gemini-3.5-flash-lite`), `gemini-embedding-001` (3072-d), LangChain splitters, ChromaDB / persistent NumPy cosine store |
+| **Database** | SQLite (zero-config local / Vercel `/tmp`) · PostgreSQL 16 (Docker / production) — **17 ORM tables** |
+| **Deployment** | **Vercel Services (Beta)** — single-project React Frontend + FastAPI Backend + GitHub CI |
+
+---
+
+## 🔑 Demo Credentials
+
+> Try all three portals live at **[https://campusgpt-tau.vercel.app](https://campusgpt-tau.vercel.app)**
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Student | `dakshin@university.edu` | `Student@123` |
-| Faculty | `e.vance@university.edu` | `Faculty@123` |
-| Admin | `a.mercer@university.edu` | `Admin@123` |
+| **Student** | `dakshin@university.edu` | `Student@123` |
+| **Faculty** | `e.vance@university.edu` | `Faculty@123` |
+| **Admin** | `a.mercer@university.edu` | `Admin@123` |
 
-## Configuring Optional LLM & Embedding API Keys
+---
 
-By default (with no API keys set), CampusGPT runs in **Local Extractive RAG Mode**: it still performs real LangChain chunking, vector embeddings, cosine-similarity retrieval, RBAC permission filtering, and page/document citations — while honestly displaying retrieved excerpts instead of pretending an external LLM was called.
+## 💻 Local Setup
 
-To enable live LLM generation & semantic embeddings, copy `backend/.env.example` to `backend/.env` and set **either**:
+```bash
+# 1. Clone repository
+git clone https://github.com/Dakshin7817/CampusGPT.git
+cd CampusGPT
+
+# 2. Backend (FastAPI)
+cd backend
+python -m venv .venv
+.\.venv\Scripts\activate      # Windows
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+
+# 3. Frontend (React + Vite)
+cd ../frontend
+npm install
+npm run dev
+```
+
+Configure `backend/.env` with your own `GEMINI_API_KEY` (never commit `.env` files to GitHub):
 
 ```env
-# Option A: OpenAI
-LLM_PROVIDER=openai
-EMBEDDING_PROVIDER=openai
-OPENAI_API_KEY=your_openai_key_here
-
-# Option B: Google Gemini
-LLM_PROVIDER=gemini
-EMBEDDING_PROVIDER=gemini
-GEMINI_API_KEY=your_gemini_key_here
+LLM_PROVIDER=auto
+EMBEDDING_PROVIDER=auto
+GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
-## Production / Docker Compose (PostgreSQL + Native ChromaDB)
+---
 
-```powershell
-copy .env.example .env
-# Edit .env with a strong JWT_SECRET_KEY and optional OPENAI_API_KEY / GEMINI_API_KEY
-docker compose up --build
-```
+## ✅ Testing & Verification
 
-- Frontend: `http://localhost:3000`
-- Backend API: `http://localhost:8000/docs`
-- PostgreSQL 16: `localhost:5432`
-- Note: On local **Python 3.15**, `chromadb`'s native C++ dependency (`chroma-hnswlib`) does not yet ship cp315 wheels, so local runs automatically use the persistent NumPy cosine-similarity store in `chroma_db/` with the exact same metadata and RBAC filtering. Inside Docker (`python:3.12-slim`), native **ChromaDB** + **PostgreSQL** (`psycopg`) are installed automatically.
+- **Backend Automated Tests (`pytest`):** **14 / 14 PASSED**
+- **Frontend Production Build (`tsc -b && vite build`):** **0 errors**
+- **Live Vercel Production Checks:** `/api/health`, `/`, `/api/auth/login`, and `/api/attendance/my` all **200 OK**
 
-## Running Automated Tests & Production Build
+---
 
-```powershell
-# Backend tests (auth, RBAC, upload validation, RAG citations, unanswered queue, analytics)
-.\backend\.venv\Scripts\python.exe -m pytest backend\tests\test_api.py -v
+## 📚 Project Documentation
 
-# Frontend TypeScript check + production Vite build
-npm.cmd --prefix frontend run build
-```
+- Full Architecture: [`PROJECT_ARCHITECTURE.md`](https://github.com/Dakshin7817/CampusGPT/blob/main/PROJECT_ARCHITECTURE.md)
+- Development Roadmap: [`DEVELOPMENT_PLAN.md`](https://github.com/Dakshin7817/CampusGPT/blob/main/DEVELOPMENT_PLAN.md)
+- Final Project Report: [`PROJECT_REPORT.md`](https://github.com/Dakshin7817/CampusGPT/blob/main/PROJECT_REPORT.md) · [`CampusGPT_Project_Report.pdf`](https://github.com/Dakshin7817/CampusGPT/blob/main/CampusGPT_Project_Report.pdf)
+
+---
+
+*Developed by **Dakshin — B.Tech Information Technology (B.Tech IT)** · Academic Year 2026–2027*
